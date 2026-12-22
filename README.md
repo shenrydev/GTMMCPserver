@@ -54,6 +54,14 @@ Add the server to your MCP client's configuration. Most clients use this shape. 
 }
 ```
 
+To run one exact commit, so that a later change to this repository cannot change what runs on your machine, name the commit in place of the repository:
+
+```json
+"args": ["-y", "https://github.com/shenrydev/gtmmcpserver/archive/d75fdee64b69c4ef7a64e28b07775451e8565d3f.tar.gz", "--root", "/path/to/exports"]
+```
+
+That is the commit just before this note was added. Use any commit you have read.
+
 `npx` downloads this repository from GitHub the first time it runs, which needs `git` and a network connection. The server itself never uses the network. To skip the download, or to run code you have read, keep your own copy:
 
 ```bash

@@ -76,6 +76,9 @@ Tests in `test/security.test.js`, `test/files.test.js`, `test/tools.test.js` and
 
 - Zero dependencies and zero build step. What is in the repository is what runs.
 - Nothing is published to a package registry. You run it from this repository or from your own copy.
+- The only official copy is `github.com/shenrydev/gtmmcpserver`. A package or repository with a similar name anywhere else is not mine.
+- There is no `node_modules` folder and no encoded or minified code. A test fails if either appears.
+- The README shows how to run one exact commit, so a later change here cannot change what runs on your machine.
 - The test workflow pins its GitHub Actions to a commit and has read-only permissions.
 - Dependabot keeps those pinned actions current.
 
