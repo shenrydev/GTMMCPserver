@@ -185,7 +185,7 @@ test("score_accounts on the sample", () => {
   fails("score_accounts", { file: "leads.csv", rubric: "rubric.json" }, /The rubric names a column called Industry, and the file has no such column/);
 });
 
-test("score_accounts refuses a rubric that is not a rubric, and cleans what it quotes from it", (t) => {
+test("score_accounts refuses a rubric that is not a rubric, and quotes nothing from it", (t) => {
   const root = tempRoot(t, {
     "a.csv": "Name,Size\nA,1\n",
     "broken.json": "{",
@@ -193,8 +193,8 @@ test("score_accounts refuses a rubric that is not a rubric, and cleans what it q
     "proto.json": '{"__proto__":{"x":1},"rules":[{"column":"Size","test":"is_filled","points":1}],"tiers":[{"name":"A","min":0}]}',
   });
   fails("score_accounts", { file: "a.csv", rubric: "broken.json" }, /^broken\.json: The rubric is not valid JSON/, root);
-  fails("score_accounts", { file: "a.csv", rubric: "keys.json" }, /key that is not allowed: "evil \[2Jkey"/, root);
-  fails("score_accounts", { file: "a.csv", rubric: "proto.json" }, /key that is not allowed: "__proto__"/, root);
+  fails("score_accounts", { file: "a.csv", rubric: "keys.json" }, /^keys\.json: The rubric has a key that is not allowed\. Allowed: name, notes, rules, tiers\.$/, root);
+  fails("score_accounts", { file: "a.csv", rubric: "proto.json" }, /^proto\.json: The rubric has a key that is not allowed\./, root);
   assert.equal({}.x, undefined);
 });
 

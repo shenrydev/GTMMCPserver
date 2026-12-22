@@ -86,13 +86,24 @@ test("a rubric is checked strictly", () => {
 });
 
 test("a rubric cannot carry keys it was not told about, such as a file name or __proto__", () => {
-  bad({ rules: [{ column: "X", test: "is_filled", points: 1 }], tiers: TIERS, file: "/etc/passwd" }, /key that is not allowed: "file"/);
-  bad({ rules: [{ column: "X", test: "is_filled", points: 1, run: "x" }], tiers: TIERS }, /key that is not allowed: "run"/);
-  bad({ rules: [{ column: "X", test: "is_filled", points: 1 }], tiers: [{ name: "A", min: 0, path: "x" }] }, /key that is not allowed: "path"/);
-  bad('{"__proto__":{"polluted":true},"rules":[{"column":"X","test":"is_filled","points":1}],"tiers":[{"name":"A","min":0}]}', /key that is not allowed: "__proto__"/);
+  bad({ rules: [{ column: "X", test: "is_filled", points: 1 }], tiers: TIERS, file: "/etc/passwd" }, /has a key that is not allowed\. Allowed: /);
+  bad({ rules: [{ column: "X", test: "is_filled", points: 1, run: "x" }], tiers: TIERS }, /has a key that is not allowed\. Allowed: /);
+  bad({ rules: [{ column: "X", test: "is_filled", points: 1 }], tiers: [{ name: "A", min: 0, path: "x" }] }, /has a key that is not allowed\. Allowed: /);
+  bad('{"__proto__":{"polluted":true},"rules":[{"column":"X","test":"is_filled","points":1}],"tiers":[{"name":"A","min":0}]}', /has a key that is not allowed\. Allowed: /);
   bad('{"rules":[{"column":"X","test":"constructor","points":1}],"tiers":[{"name":"A","min":0}]}', /needs a "test" that is one of/);
-  bad('{"rules":[{"column":"X","test":"is_filled","points":1,"constructor":{"prototype":{"polluted":true}}}],"tiers":[{"name":"A","min":0}]}', /key that is not allowed: "constructor"/);
+  bad('{"rules":[{"column":"X","test":"is_filled","points":1,"constructor":{"prototype":{"polluted":true}}}],"tiers":[{"name":"A","min":0}]}', /has a key that is not allowed\. Allowed: /);
   assert.equal({}.polluted, undefined);
+});
+
+test("a .json file that is not a rubric gives away none of its keys or values", () => {
+  const parsed = score.parseRubric(JSON.stringify({ private_key: "s3cret-value", client_email: "robot@service.example" }));
+  assert.equal(parsed.ok, false);
+  assert.equal(parsed.message, "The rubric has a key that is not allowed. Allowed: name, notes, rules, tiers.");
+  ["[1,2,3]", '"s3cret-value"', '{"rules":"s3cret-value","tiers":[]}', '{"rules":[{"test":"s3cret-value"}],"tiers":[]}', '{"rules":[{"test":"equals","column":"s3cret-value","value":"x","points":"s3cret-value"}],"tiers":[]}'].forEach((text) => {
+    const refused = score.parseRubric(text);
+    assert.equal(refused.ok, false);
+    assert.doesNotMatch(refused.message, /s3cret/);
+  });
 });
 
 test("a rubric that names a column the file lacks is refused with the column list", () => {
