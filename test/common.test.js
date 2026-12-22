@@ -76,6 +76,7 @@ test("parseNumber reads plain, grouped, money and percent text", () => {
   assert.equal(c.parseNumber("about 5"), null);
   assert.equal(c.parseNumber(""), null);
   assert.equal(c.parseNumber("1e9"), null);
+  assert.equal(c.parseNumber("9".repeat(41)), null);
 });
 
 test("parseDate reads the written forms and refuses the rest", () => {
@@ -123,4 +124,12 @@ test("dayNumber and isoDay", () => {
   assert.equal(c.dayNumber(c.parseDate("2026-12-16")) - c.dayNumber(day), 1);
   assert.equal(c.isoDay(day.ms), "2026-12-15");
   assert.match(c.localToday(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("a very long cell is refused as a number or a date at once", () => {
+  const cell = "1" + " ".repeat(2000000) + "x";
+  const started = Date.now();
+  assert.equal(c.parseNumber(cell), null);
+  assert.equal(c.parseDate(cell), null);
+  assert.ok(Date.now() - started < 2000);
 });

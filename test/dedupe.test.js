@@ -120,6 +120,16 @@ test("a large group lists six records and says how many more", () => {
   assert.match(made.lines.join("\n"), /Capped: 3 more records in this group not shown\./);
 });
 
+test("a very long cell is not matched on and does not slow the run", () => {
+  const long = "a@" + ".".repeat(200000) + "@";
+  const data = csv.parse(`Name,Email\nA,${long}\nB,${long}\nC,same@x.example\nD,same@x.example\n`);
+  const started = Date.now();
+  const result = dedupe.analyse(data, {});
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(result.stats.groups, 1);
+  assert.deepEqual(result.groups[0].members, [2, 3]);
+});
+
 test("the matching engine cleans names, sites, emails and phones the documented way", () => {
   assert.equal(match.normalizeName("The Harbor & Pine Company, Inc."), "harbor and pine");
   assert.equal(match.normalizeDomain("https://www.Harborpine.example/about?x=1"), "harborpine.example");
