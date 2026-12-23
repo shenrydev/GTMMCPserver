@@ -4,12 +4,12 @@
 
 A read-only MCP server for go-to-market operations files.
 
-Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags and find duplicate records. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
+Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags, find duplicate records, audit lead routing against your rules, check the records behind a forecast and measure how clean each column of a file is. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
 
 It is built to be safe to run next to customer data:
 
 - It reads files inside the one folder you name with `--root`, and nowhere else.
-- It writes nothing. Version 0.1.0 has no code that creates, changes or deletes a file.
+- It writes nothing. Version 0.2.0 has no code that creates, changes or deletes a file.
 - It has no network code. Nothing is sent anywhere.
 - It has no dependencies. What is in this repository is what runs.
 
@@ -21,7 +21,7 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 - Teams that want an assistant to work on that data without giving it a shell, a write path or a network path.
 - Anyone who wants to read a small MCP server from end to end. The protocol layer is written by hand in one file.
 
-## The seven tools
+## The ten tools
 
 | Tool | What it does |
 |---|---|
@@ -32,8 +32,11 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 | `score_accounts` | Scores accounts with a points rubric you write, and shows the reason for every point. |
 | `audit_utms` | Checks campaign links for missing, repeated and inconsistently written UTM tags. Never opens a link. |
 | `find_duplicates` | Finds likely duplicate records and says why each group matched. Merges nothing. |
+| `audit_lead_routing` | Checks leads against routing rules you write: wrong owner, no owner, and leads no rule covers. Reassigns nothing. |
+| `check_forecast` | Checks that commit and best case deals are supported by their own records. Record keeping only, no prediction. |
+| `data_health` | Measures how complete and clean each column of any CSV is, least clean first. |
 
-The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` uses the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli). The logic is copied into `lib/`, so this server needs neither of them.
+The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` uses the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli). The logic is copied into `lib/`, so this server needs neither of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health` was written for this server.
 
 Every sample company, person, link and number in this repository is made up.
 
@@ -87,7 +90,7 @@ Restart your MCP client after you change its configuration. Then ask in plain wo
 
 ## Try it with the samples
 
-The `sample` folder holds one small made-up file for each tool. Clone the repository and use its `sample` folder as the root:
+The `sample` folder holds a small made-up file for each tool. Clone the repository and use its `sample` folder as the root:
 
 ```json
 {
@@ -123,17 +126,20 @@ Unknown arguments are refused. So are values of the wrong type or out of range.
 
 ```
 Folder: .
-Data files: 5 (.csv, .tsv and .txt)
+Data files: 8 (.csv, .tsv and .txt)
 
 Path               Bytes  Modified (UTC)
 accounts.csv       1,489  2026-12-22T06:32:02Z
+contacts.csv       2,324  2026-12-23T05:07:26Z
 crm-accounts.csv   1,222  2026-12-22T06:32:02Z
+forecast.csv       2,995  2026-12-23T05:07:26Z
 leads.csv          2,336  2026-12-22T06:32:02Z
 links.csv          2,179  2026-12-22T06:32:02Z
 opportunities.csv  2,409  2026-12-22T06:32:02Z
+routed-leads.csv   2,182  2026-12-23T05:07:26Z
 ```
 
-The dates are when each file was last changed on the machine that ran this, so yours will differ. Links and hidden folders are skipped. `rubric.json` is not listed because it is not a data file.
+The dates are when each file was last changed on the machine that ran this, so yours will differ. Links and hidden folders are skipped. `rubric.json` and `routing-rules.json` are not listed because they are not data files.
 
 ### preview_file
 
@@ -458,6 +464,223 @@ A group is a set of records that are likely the same company or person. Likely i
 
 A cell that starts with `=` or `+` is shown as the plain text it is. Nothing is written to a file, so there is nothing for a spreadsheet to run.
 
+### audit_lead_routing
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | An export of leads. Required. |
+| `rules` | text | Path of your routing rules, a `.json` file under the root. Required. At most 64 KB. |
+| `unassigned` | list of text | Owner values that mean no owner, such as `"Unassigned"` or the name of a queue. An empty cell always does. |
+| `limit` | whole number | Rows with problems to list. Default 10, at most 50. |
+| `owner_column`, `territory_column`, `name_column` | text | Name a column yourself. |
+
+```json
+{ "name": "audit_lead_routing", "arguments": { "file": "routed-leads.csv", "rules": "routing-rules.json", "unassigned": ["Lead Queue"], "limit": 4 } }
+```
+
+```
+File: routed-leads.csv
+Leads: 30
+Rules: routing-rules.json ("Example territories"), 4 owners, 4 territories
+Columns used: Owner (owner), Territory (territory), Company (name)
+Read as no owner: an empty cell, Lead Queue
+The rules are the ones in the rules file. This tool checks leads against them and does not judge the rules.
+
+Leads with a problem: 12 of 30 (40.0%)
+Leads with an owner the rules name for their territory: 18 of 30 (60.0%)
+
+Problem                          Leads
+Owner is not one the rules name      6
+No owner                             4
+No rule covers the lead              3
+A lead with two problems is counted in both lines.
+
+Owner           Leads  As the rules say  Wrong owner  No rule
+Juniper Vale        7                 5            2        0
+Otto Fenwick        7                 5            2        0
+Marisol Quince      6                 3            1        2
+Pia Hollis          1                 0            1        0
+Bram Thistle        5                 5            0        0
+
+Territories no rule covers: Overseas (2), (empty) (1)
+
+Rows with problems (most problems first)
+  row 23     Quillfeather Schools | Overseas | (no owner)
+             No owner; No rule covers the territory Overseas
+  row 7      Embergate Kitchens | East | Juniper Vale
+             The rules give East to Marisol Quince, Bram Thistle, not to Juniper Vale
+  row 9      Hollowbrook Dairy Co-op | West | (no owner)
+             No owner. The rules give West to Juniper Vale
+  row 11     Windlass Marine Parts | Overseas | Marisol Quince
+             No rule covers the territory Overseas
+Capped: 8 more rows with a problem are not shown.
+```
+
+The rules are a JSON file you write. See [sample/routing-rules.json](sample/routing-rules.json):
+
+```json
+{
+  "name": "Example territories",
+  "owners": [
+    { "owner": "Juniper Vale", "territories": ["West"] },
+    { "owner": "Bram Thistle", "territories": ["North", "East"] }
+  ]
+}
+```
+
+Each owner is listed once with the territories they cover. Two owners may share a territory, and then either is right. Names are compared without regard to letter case. A file may also carry a `name` and `notes`. Any other key is refused.
+
+A lead is checked by its territory column and its owner column:
+
+- **Owner is not one the rules name.** Some owner in the rules covers the territory, and the lead sits with someone else.
+- **No owner.** The owner cell is empty or holds a value you listed in `unassigned`.
+- **No rule covers the lead.** The territory is empty, or no owner in the rules covers it.
+
+The tool checks leads against the rules as written. It does not judge the rules, and it reassigns nothing.
+
+### check_forecast
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | An export of opportunities with a forecast category column. Required. |
+| `today` | text | The date to measure from, as `YYYY-MM-DD`. Required. |
+| `period_end` | text | The last day of the forecast period, as `YYYY-MM-DD`. Without it, close dates after the period are not checked. |
+| `stale_days` | whole number | Days without activity before a deal is stale. Default 30. |
+| `stages` | list of text | Your open stages in order, earliest first. The first half counts as early for a commit deal. |
+| `commit_from` | text | With `stages`: the earliest stage that supports commit. |
+| `commit_probability` | whole number | Without `stages`, when the file has a probability column: a stage whose median probability is under this is early. Default 50. |
+| `closed_stages` | list of text | Stage names that mean closed. Default: starts with "Closed", or is "Won" or "Lost". |
+| `commit_values` | list of text | Category values that mean commit. Default: commit, committed, commitment. |
+| `best_case_values` | list of text | Category values that mean best case. Default: best case, bestcase, best, upside. |
+| `day_first` | true or false | Read `3/4/2026` as 3 April, not March 4. Default false. |
+| `limit` | whole number | Worst rows to list. Default 10, at most 50. |
+| `category_column`, `name_column`, `stage_column`, `amount_column`, `close_date_column`, `last_activity_column`, `next_step_column`, `owner_column`, `probability_column` | text | Name a column yourself. |
+
+`today` is required and has no default. The tool never reads the clock, so the same file and the same arguments give the same result on any day and any machine. A test checks this.
+
+```json
+{ "name": "check_forecast", "arguments": { "file": "forecast.csv", "today": "2026-12-15", "period_end": "2026-12-31", "limit": 3 } }
+```
+
+```
+File: forecast.csv
+Deals: 22 (20 open, 2 closed)
+Today: 2026-12-15
+Period ends: 2026-12-31
+Columns used: Forecast Category (forecast category), Opportunity Name (name), Stage (stage), Amount (amount), Close Date (close date), Last Activity (last activity), Next Step (next step), Owner (owner), Probability (probability)
+Closed stages: any stage that starts with "Closed", or is "Won" or "Lost"
+Early stages for a commit deal: Qualification, Discovery (stages whose median probability is under 50)
+This checks record keeping only. It does not predict which deals will close.
+
+Commit and best case deals with a problem: 8 of 15 (53.3%)
+
+Category                  Open deals    Amount  With a problem  Amount with a problem
+Commit                             9   293,000               5                135,000
+Best case                          6  87,750.5               3                 40,000
+Other value, not checked           4    57,500
+No category, not checked           1     8,000
+Other values: Pipeline (2), Omitted (1), Stretch (1)
+
+Problem                           Commit  Best case
+Close date in the past                 1          1
+Close date after the period ends       1          1
+No close date                          1          0
+Commit in an early stage               2
+No activity in over 30 days            1          1
+No activity date                       0          0
+No next step                           1          1
+No amount                              0          1
+A deal with two problems is counted in both lines.
+Could not read: 1 close date. Those cells were not checked.
+
+Owner           Commit and best case  With a problem  Amount with a problem
+Otto Fenwick                       3               3                 55,000
+Bram Thistle                       5               2                 63,000
+Juniper Vale                       4               2                 31,000
+Marisol Quince                     3               1                 26,000
+
+Worst rows (commit first, then most problems, then largest amount)
+  row 3      Tidewater Looms expansion | Commit | Proposal | Otto Fenwick | 32,000
+             Close date 2026-11-30 is in the past; No activity in 74 days; No next step
+  row 10     Hollowbrook Dairy renewal | Commit | Negotiation | Bram Thistle | 40,000
+             Close date 2027-01-15 is after the period ends on 2026-12-31
+  row 4      Bluefin Cabinetry new logo | Commit | Discovery | Marisol Quince | 26,000
+             Commit in an early stage (Discovery)
+Capped: 5 more flagged rows are not shown.
+```
+
+Only open deals in commit and best case are checked. Deals in any other category are counted and left alone. Category values are compared without regard to letter case or punctuation, so `Best Case` and `best-case` are one value.
+
+The early stage check applies to commit deals only. It runs when you give `stages`, or when the file has a probability column to order the stages by. Otherwise the result says it was not checked.
+
+This tool checks record keeping. It does not predict which deals will close, and a deal with no problem listed is not a deal that will close.
+
+### data_health
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | Any CSV, TSV or TXT table under the root. Required. |
+| `limit` | whole number | Columns to list, least clean first. Default 20, at most 50. |
+| `placeholders` | list of text | The values to count as placeholders. This replaces the default list. |
+| `email_columns` | list of text | Columns to check as email addresses, each a header or a position. This replaces the guess. An empty list turns the check off. |
+| `phone_columns` | list of text | Columns to check as phone numbers, each a header or a position. This replaces the guess. An empty list turns the check off. |
+
+```json
+{ "name": "data_health", "arguments": { "file": "contacts.csv" } }
+```
+
+```
+File: contacts.csv
+Rows: 20 (not counting the header row)
+Columns: 10
+Checked as email: Email
+Checked as phone: Phone, Fax
+Placeholder values looked for (the default list): n/a, na, #n/a, none, null, nil, undefined, unknown, tbd, todo, test, testing, asdf, xxx, -, --, ?, .
+
+Cells filled: 174 of 200 (87.0%)
+Clean cells: 155 of 200 (77.5%)
+A clean cell is filled, is not a placeholder, has no spaces around it, and reads as an email or phone number where the column is one.
+Placeholder cells: 10
+Emails and phone numbers that could not be read: 6
+Cells with spaces around the value: 3
+Columns with at least one cell that is not clean: 8 of 10
+Columns with no value at all: Fax
+
+Columns, least clean first
+Column       Checked as       Filled  Distinct  Placeholder  Not valid  Spaces        Clean
+Fax          phone          0 (0.0%)         0            0          0       0     0 (0.0%)
+Email        email        19 (95.0%)        19            1          4       1   13 (65.0%)
+Title        text         19 (95.0%)        17            4                  0   15 (75.0%)
+Phone        phone        19 (95.0%)        19            1          2       0   16 (80.0%)
+Country      text         17 (85.0%)         2            0                  0   17 (85.0%)
+Lead Source  text        20 (100.0%)         6            2                  1   17 (85.0%)
+First Name   text        20 (100.0%)        20            1                  1   18 (90.0%)
+Last Name    text        20 (100.0%)        20            1                  0   19 (95.0%)
+Contact ID   text        20 (100.0%)        20            0                  0  20 (100.0%)
+Company      text        20 (100.0%)        20            0                  0  20 (100.0%)
+
+Examples (up to 3 for each column)
+  Email: row 5 "theo.larkin@" (not an email address); row 7 "ines.varga at embergate.example" (not an email address); row 11 "N/A" (placeholder)
+  Title: row 5 "n/a" (placeholder); row 6 "TBD" (placeholder); row 10 "None" (placeholder)
+  Phone: row 6 "555-01" (not a phone number); row 8 "call the front desk" (not a phone number); row 13 "unknown" (placeholder)
+  Lead Source: row 6 "test" (placeholder); row 16 "-" (placeholder); row 19 "Referral" (spaces around the value)
+  First Name: row 4 "Mina" (spaces around the value); row 6 "Test" (placeholder)
+  Last Name: row 6 "Test" (placeholder)
+```
+
+What each number means:
+
+- **Filled.** The cell holds something other than spaces.
+- **Distinct.** Different values among the filled cells, after dropping spaces around each value. Letter case counts.
+- **Placeholder.** The whole cell is one of the placeholder values, compared without regard to letter case. The default list is in the result.
+- **Not valid.** In an email column, a cell that is not shaped like one address. In a phone column, a cell that does not hold 7 to 15 digits with only spaces, brackets, dots, hyphens, a leading plus sign and an extension such as `x12`. Other columns are not checked this way.
+- **Spaces.** The cell has a space before or after its value.
+- **Clean.** Filled, and none of the above.
+
+A column is checked as an email when its header ends in "email" or "email address", and as a phone when it ends in "phone", "phone number", "mobile", "mobile number", "telephone", "tel", "fax" or "cell". Name the columns yourself when the guess is wrong.
+
+The email check looks at the shape of the text only. Nothing is looked up and no message is sent, so a well-shaped address can still be one that does not exist. The phone check does not know any country's numbering plan.
+
 ### When a call is refused
 
 A path outside the root, a wrong argument or an unreadable file comes back as a normal tool result marked as an error, with one sentence that says why:
@@ -484,7 +707,7 @@ Results are summaries of your files. The text in them comes from your data and i
 ## Privacy and safety
 
 - The server reads regular files inside `--root`. A path with `..`, an absolute path outside the root, a link that leads outside the root and a path with a NUL character are all refused.
-- It reads `.csv`, `.tsv` and `.txt` files, and `.json` only as a scoring rubric. Other file types are refused, so it cannot be used to read keys or configuration files that happen to sit in the folder.
+- It reads `.csv`, `.tsv` and `.txt` files, and `.json` only as a scoring rubric or as routing rules. Other file types are refused, so it cannot be used to read keys or configuration files that happen to sit in the folder.
 - It writes nothing, anywhere. A test fails if any write call appears in the code.
 - It never opens a network connection. There is no telemetry, no update check and no login. A test fails if a network module is loaded.
 - Standard output carries protocol messages only. Diagnostics go to standard error and never include file contents.
@@ -513,7 +736,7 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 ## Limits
 
 - Stdio only. One root folder per server. Start a second server for a second folder.
-- Version 0.1.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
+- Version 0.2.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
 - CSV, TSV and TXT input only, in UTF-8. Export a workbook to CSV first.
 - Files up to 50 MB and 500,000 rows. One input line of the protocol up to 1 MB.
 - Requests are handled one at a time. A large file blocks the server while it is read.
@@ -522,6 +745,9 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 - Dates are read as written, with no time zone applied. A date that cannot be read is counted and left out.
 - Duplicate matching uses exact signals after cleaning, plus an optional one-character spelling check. It misses duplicates that share nothing it can compare, and a group may be two real records.
 - A score is the sum of your rubric's points. It is not a prediction.
+- `audit_lead_routing` matches on one territory column and one owner column. It does not know about round robin, capacity, account ownership or any rule that is not in the rules file.
+- `check_forecast` checks record keeping. It does not predict which deals will close.
+- `data_health` checks the shape of emails and phone numbers. It does not check that an address or a number exists. It counts distinct values exactly up to 2,000,000 values across a file, and says so when a count is a floor.
 - The server does not check that the data in a file is true.
 - An assistant can misread or misreport a result. Check what it tells you against the tool's own text.
 - Developed and tested on Linux with Node.js 22. The test workflow is set up to run on Linux, macOS and Windows with Node.js 20 and 22.
