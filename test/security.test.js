@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
-const LIB = ["common.js", "csv.js", "dedupe.js", "files.js", "match.js", "pipeline.js", "protocol.js", "score.js", "speed.js", "stdio.js", "tools.js", "utm.js", "validate.js"];
+const LIB = ["common.js", "csv.js", "dedupe.js", "files.js", "forecast.js", "health.js", "match.js", "pipeline.js", "protocol.js", "routing.js", "score.js", "speed.js", "stdio.js", "tools.js", "utm.js", "validate.js"];
 const sources = ["bin/gtm-mcp.js"].concat(LIB.map((name) => "lib/" + name));
 const reversed = (words) => words.map((word) => word.split("").reverse().join(""));
 
@@ -33,7 +33,7 @@ function codeOnly(text) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-mcp-server");
-  assert.equal(pkg.version, "0.1.0");
+  assert.equal(pkg.version, "0.2.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.author, "Sean Henry");
@@ -74,8 +74,11 @@ test("only files.js loads the file system and path modules, and everything else 
     "lib/score.js": ["./common.js"],
     "lib/utm.js": ["./common.js"],
     "lib/dedupe.js": ["./common.js", "./match.js"],
+    "lib/routing.js": ["./common.js"],
+    "lib/forecast.js": ["./common.js"],
+    "lib/health.js": ["./common.js"],
     "lib/files.js": ["node:fs", "node:path", "./csv.js", "./common.js"],
-    "lib/tools.js": ["./common.js", "./validate.js", "./pipeline.js", "./speed.js", "./score.js", "./utm.js", "./dedupe.js"],
+    "lib/tools.js": ["./common.js", "./validate.js", "./pipeline.js", "./speed.js", "./score.js", "./utm.js", "./dedupe.js", "./routing.js", "./forecast.js", "./health.js"],
     "lib/protocol.js": ["./common.js", "./validate.js", "./tools.js"],
     "lib/stdio.js": ["./protocol.js"],
   };
@@ -156,7 +159,7 @@ test("every path a tool reads goes through the root guard", () => {
   const tools = codeOnly(read("lib/tools.js"));
   assert.doesNotMatch(tools, /require\(\s*["']\.\/files\.js["']\s*\)/);
   const reads = Array.from(tools.matchAll(/\broot\.(\w+)/g), (found) => found[1]);
-  assert.deepEqual(Array.from(new Set(reads)).sort(), ["listFiles", "loadTable", "maxRows", "parseTable", "readData", "readRubric"]);
+  assert.deepEqual(Array.from(new Set(reads)).sort(), ["listFiles", "loadTable", "maxRows", "parseTable", "readData", "readRubric", "readRules"]);
   const files = read("lib/files.js");
   assert.equal((files.match(/fs\.readFileSync\(/g) || []).length, 1);
   assert.match(files, /bytes = fs\.readFileSync\(found\.real\);/);
@@ -214,6 +217,9 @@ test("the sample output in the README is what the tools return for the samples",
     ["score_accounts", { file: "accounts.csv", rubric: "rubric.json", limit: 3 }],
     ["audit_utms", { file: "links.csv", limit: 3 }],
     ["find_duplicates", { file: "crm-accounts.csv", limit: 3 }],
+    ["audit_lead_routing", { file: "routed-leads.csv", rules: "routing-rules.json", unassigned: ["Lead Queue"], limit: 4 }],
+    ["check_forecast", { file: "forecast.csv", today: "2026-12-15", period_end: "2026-12-31", limit: 3 }],
+    ["data_health", { file: "contacts.csv" }],
     ["preview_file", { file: "../package.json" }],
   ];
   calls.forEach(([name, args]) => {
@@ -253,7 +259,7 @@ test("the sample data is made up: .example domains, 555-01 phone numbers, no rea
     Array.from(text.matchAll(/\b[\w-]+\.(com|net|org|io|co|ai|dev|app)\b/gi)).forEach((found) => assert.fail(`${name} names a real-looking domain: ${found[0]}`));
     Array.from(text.matchAll(/\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g)).forEach((found) => assert.match(found[0].replace(/\D/g, ""), /^55501\d{5}$/, `${name}: ${found[0]}`));
   });
-  assert.deepEqual(fs.readdirSync(path.join(root, "sample")).sort(), ["accounts.csv", "crm-accounts.csv", "leads.csv", "links.csv", "opportunities.csv", "rubric.json"]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "sample")).sort(), ["accounts.csv", "contacts.csv", "crm-accounts.csv", "forecast.csv", "leads.csv", "links.csv", "opportunities.csv", "routed-leads.csv", "routing-rules.json", "rubric.json"]);
 });
 
 // The house rules for every file in the repository.

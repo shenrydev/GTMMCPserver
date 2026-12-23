@@ -32,9 +32,9 @@ const fails = (name, args, pattern, root) => {
   assert.deepEqual(outcome.logged, []);
 };
 
-test("there are seven tools, in a fixed order, each with a name, a description and a strict schema", () => {
+test("there are ten tools, in a fixed order, each with a name, a description and a strict schema", () => {
   const list = tools.definitions();
-  assert.deepEqual(list.map((tool) => tool.name), ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates"]);
+  assert.deepEqual(list.map((tool) => tool.name), ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health"]);
   assert.deepEqual(tools.definitions(), list);
   list.forEach((tool) => {
     assert.match(tool.name, /^[a-z_]{1,64}$/);
@@ -71,14 +71,15 @@ test("no tool has an argument that names a file to write", () => {
 test("list_files lists the sample files", () => {
   const outcome = call("list_files", {});
   assert.equal(outcome.isError, false);
-  assert.match(outcome.text, /^Folder: \.\nData files: 5 \(\.csv, \.tsv and \.txt\)\n/);
-  assert.deepEqual(outcome.data.files.map((file) => file.path), ["accounts.csv", "crm-accounts.csv", "leads.csv", "links.csv", "opportunities.csv"]);
-  assert.equal(outcome.data.total, 5);
+  assert.match(outcome.text, /^Folder: \.\nData files: 8 \(\.csv, \.tsv and \.txt\)\n/);
+  assert.deepEqual(outcome.data.files.map((file) => file.path), ["accounts.csv", "contacts.csv", "crm-accounts.csv", "forecast.csv", "leads.csv", "links.csv", "opportunities.csv", "routed-leads.csv"]);
+  assert.equal(outcome.data.total, 8);
   assert.ok(!outcome.text.includes("rubric.json"));
+  assert.ok(!outcome.text.includes("routing-rules.json"));
   const capped = call("list_files", { limit: 2 });
   assert.equal(capped.data.files.length, 2);
-  assert.equal(capped.data.filesNotShown, 3);
-  assert.match(capped.text, /Capped: 3 more files are not shown\./);
+  assert.equal(capped.data.filesNotShown, 6);
+  assert.match(capped.text, /Capped: 6 more files are not shown\./);
   fails("list_files", { limit: 0 }, /limit must be 1 or more/);
   fails("list_files", { limit: 501 }, /limit must be 500 or less/);
   fails("list_files", { folder: ".." }, /outside the root folder/);
@@ -336,5 +337,8 @@ test("the sample files are not changed by running every tool", () => {
   call("score_accounts", { file: "accounts.csv", rubric: "rubric.json" });
   call("audit_utms", { file: "links.csv" });
   call("find_duplicates", { file: "crm-accounts.csv" });
+  call("audit_lead_routing", { file: "routed-leads.csv", rules: "routing-rules.json" });
+  call("check_forecast", { file: "forecast.csv", today: "2026-12-15" });
+  call("data_health", { file: "contacts.csv" });
   assert.deepEqual(snapshot(), before);
 });
