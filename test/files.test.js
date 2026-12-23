@@ -190,6 +190,20 @@ test("refuses a rubric over 64 KB", (t) => {
   refuses(() => root.readRubric("big.json"), /too large for a rubric\. The limit is 64 KB/);
 });
 
+test("reads routing rules through the same guard as a rubric, and refuses one over 64 KB", (t) => {
+  const { root, rootDir, base } = sandbox(t);
+  fs.writeFileSync(path.join(rootDir, "rules.json"), '{"owners":[]}');
+  fs.writeFileSync(path.join(rootDir, "big.json"), JSON.stringify({ notes: "x".repeat(70000) }));
+  fs.writeFileSync(path.join(base, "outside.json"), '{"owners":[]}');
+  assert.deepEqual(root.readRules("rules.json"), { name: "rules.json", shown: "rules.json", text: '{"owners":[]}' });
+  refuses(() => root.readRules("big.json"), /too large for a rules file\. The limit is 64 KB/);
+  refuses(() => root.readRules("../outside.json"), /is outside the root folder/);
+  refuses(() => root.readRules(path.join(base, "outside.json")), /is outside the root folder/);
+  refuses(() => root.readRules("deals.csv"), /reads files that end in \.json/);
+  if (!link(t, path.join(base, "outside.json"), path.join(rootDir, "linked.json"), "file")) return;
+  refuses(() => root.readRules("linked.json"), /is outside the root folder/);
+});
+
 test("refuses a file that is not text, an empty file and a header with no rows", (t) => {
   const { root, rootDir } = sandbox(t);
   fs.writeFileSync(path.join(rootDir, "binary.csv"), Buffer.from([80, 75, 3, 4, 0, 0, 1, 2]));
