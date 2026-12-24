@@ -750,7 +750,7 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 - `data_health` checks the shape of emails and phone numbers. It does not check that an address or a number exists. It counts distinct values exactly up to 2,000,000 values across a file, and says so when a count is a floor.
 - The server does not check that the data in a file is true.
 - An assistant can misread or misreport a result. Check what it tells you against the tool's own text.
-- Developed and tested on Linux with Node.js 22. The test workflow is set up to run on Linux, macOS and Windows with Node.js 20 and 22.
+- Developed and tested on Linux with Node.js 22. The test workflow is set up to run on Linux and Windows with Node.js 20 and 22.
 
 ## Development
 

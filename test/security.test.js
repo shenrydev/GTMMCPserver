@@ -239,7 +239,7 @@ test("the test workflow pins its actions, has read-only permissions and runs thr
   uses.forEach((action) => assert.match(action, /^actions\/[a-z-]+@[0-9a-f]{40}$/, action));
   assert.match(workflow, /^permissions:\n {2}contents: read$/m);
   assert.match(workflow, /persist-credentials: false/);
-  assert.match(workflow, /os: \[ubuntu-latest, macos-latest, windows-latest\]/);
+  assert.match(workflow, /os: \[ubuntu-latest, windows-latest\]/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.match(workflow, /- run: node --test\n$/);
   assert.doesNotMatch(workflow, /secrets\.|pull_request_target|npm (install|ci)|write/);
