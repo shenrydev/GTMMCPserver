@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+One new read-only tool and an ignore list. The server now has eleven tools.
+
+- `explain_match` explains why one record is, or is not, in a duplicate group. Give it a file and a row. It returns the cleaned values the record is matched on, the rows it is tied to and on which values, and whether each tie is strong on its own. It takes the same matching arguments as `find_duplicates`.
+- `find_duplicates` and `explain_match` take `ignore_values`: up to 100 values that must never link records, such as a switchboard number or a shared mailbox. Each is cleaned the way its column is. A listed website also stops its email domain from linking. The result says how many values were used and how many matched nothing in the file.
+
+Also in this version:
+
+- `lib/match.js` is now the same file, byte for byte, as the matching engine in the Dedupe CLI and the CRM Dedupe Auditor. A test pins its hash. It holds functions this server does not call, such as the one that picks a record to keep. They are pure logic and touch no file. Results on the sample files are unchanged.
+- The server still writes nothing, has no network code and has no dependencies.
+
 ## 0.2.0
 
 Three new read-only tools. The server now has ten.
