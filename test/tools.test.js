@@ -32,9 +32,9 @@ const fails = (name, args, pattern, root) => {
   assert.deepEqual(outcome.logged, []);
 };
 
-test("there are ten tools, in a fixed order, each with a name, a description and a strict schema", () => {
+test("there are eleven tools, in a fixed order, each with a name, a description and a strict schema", () => {
   const list = tools.definitions();
-  assert.deepEqual(list.map((tool) => tool.name), ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health"]);
+  assert.deepEqual(list.map((tool) => tool.name), ["list_files", "preview_file", "pipeline_hygiene", "speed_to_lead", "score_accounts", "audit_utms", "find_duplicates", "audit_lead_routing", "check_forecast", "data_health", "explain_match"]);
   assert.deepEqual(tools.definitions(), list);
   list.forEach((tool) => {
     assert.match(tool.name, /^[a-z_]{1,64}$/);

@@ -33,7 +33,7 @@ function codeOnly(text) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-mcp-server");
-  assert.equal(pkg.version, "0.2.0");
+  assert.equal(pkg.version, "0.3.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.author, "Sean Henry");
@@ -217,6 +217,8 @@ test("the sample output in the README is what the tools return for the samples",
     ["score_accounts", { file: "accounts.csv", rubric: "rubric.json", limit: 3 }],
     ["audit_utms", { file: "links.csv", limit: 3 }],
     ["find_duplicates", { file: "crm-accounts.csv", limit: 3 }],
+    ["find_duplicates", { file: "crm-accounts.csv", limit: 1, ignore_values: ["(555) 010-0148", "frontdesk@nowhere.example"] }],
+    ["explain_match", { file: "crm-accounts.csv", row: 4 }],
     ["audit_lead_routing", { file: "routed-leads.csv", rules: "routing-rules.json", unassigned: ["Lead Queue"], limit: 4 }],
     ["check_forecast", { file: "forecast.csv", today: "2026-12-15", period_end: "2026-12-31", limit: 3 }],
     ["data_health", { file: "contacts.csv" }],

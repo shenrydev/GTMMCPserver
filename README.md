@@ -9,7 +9,7 @@ Point it at one folder of CSV exports. An MCP client can then ask it to check pi
 It is built to be safe to run next to customer data:
 
 - It reads files inside the one folder you name with `--root`, and nowhere else.
-- It writes nothing. Version 0.2.0 has no code that creates, changes or deletes a file.
+- It writes nothing. Version 0.3.0 has no code that creates, changes or deletes a file.
 - It has no network code. Nothing is sent anywhere.
 - It has no dependencies. What is in this repository is what runs.
 
@@ -21,7 +21,7 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 - Teams that want an assistant to work on that data without giving it a shell, a write path or a network path.
 - Anyone who wants to read a small MCP server from end to end. The protocol layer is written by hand in one file.
 
-## The ten tools
+## The eleven tools
 
 | Tool | What it does |
 |---|---|
@@ -31,12 +31,13 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 | `speed_to_lead` | Measures how long leads waited for a first response, with breakdowns by day, hour and any column. |
 | `score_accounts` | Scores accounts with a points rubric you write, and shows the reason for every point. |
 | `audit_utms` | Checks campaign links for missing, repeated and inconsistently written UTM tags. Never opens a link. |
-| `find_duplicates` | Finds likely duplicate records and says why each group matched. Merges nothing. |
+| `find_duplicates` | Finds likely duplicate records and says why each group matched. Takes a list of values to ignore. Merges nothing. |
 | `audit_lead_routing` | Checks leads against routing rules you write: wrong owner, no owner, and leads no rule covers. Reassigns nothing. |
 | `check_forecast` | Checks that commit and best case deals are supported by their own records. Record keeping only, no prediction. |
 | `data_health` | Measures how complete and clean each column of any CSV is, least clean first. |
+| `explain_match` | Explains why one record is, or is not, in a duplicate group: its cleaned values, the rows it is tied to and on which values. |
 
-The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` uses the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli). The logic is copied into `lib/`, so this server needs neither of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health` was written for this server.
+The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` and `explain_match` use the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) and the [CRM Dedupe Auditor](https://github.com/shenrydev/crm-dedupe-auditor). `lib/match.js` is the same file in all three, byte for byte, and a test in each pins its hash. The logic is copied into `lib/`, so this server needs none of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health` was written for this server.
 
 Every sample company, person, link and number in this repository is made up.
 
@@ -428,6 +429,7 @@ Links are read as text. The server has no code that could open one.
 | `close_names` | true or false | Also link names that are spelled almost the same. Default false. |
 | `email_domains` | true or false | Also link records whose emails share a company domain. Default false. |
 | `max_shared` | whole number | A value on more records than this is too common to mean a duplicate. Default 25. |
+| `ignore_values` | list of text | Values that must never link records, such as a switchboard number or a shared mailbox. At most 100 values of at most 200 characters each. |
 | `name_column`, `website_column`, `email_column`, `phone_column`, `first_name_column`, `last_name_column`, `company_column`, `address_column`, `city_column`, `postal_column` | text | Name a column yourself. |
 
 ```json
@@ -459,6 +461,33 @@ Group 3. Needs review. 2 records
   row 9      Hollowbrook Dairy Co-op | hollowbrook.example | ap@hollowbrook.example | 555-010-0148
   row 12     Hollowbrook Feed and Seed | 555-010-0148
 ```
+
+`ignore_values` is for a value many unrelated records share, such as a switchboard number, a shared mailbox or a parent company's website. Each value is cleaned the way its column is, so `(555) 010-0148` on the list also covers `555.010.0148` in the file. An email address is only an email. Digits and phone punctuation are a phone number. Anything else is tried as a website, a name and a street address, and a listed website also stops its email domain from linking when `email_domains` is on. The result says how many values were used and how many matched nothing in the file.
+
+```json
+{ "name": "find_duplicates", "arguments": { "file": "crm-accounts.csv", "limit": 1, "ignore_values": ["(555) 010-0148", "frontdesk@nowhere.example"] } }
+```
+
+```
+File: crm-accounts.csv
+Records: 12
+Matching on: Account Name (name), Website (website), Billing Email (email), Phone (phone)
+
+Duplicate groups: 2 (2 strong, 0 to review)
+Records in a group: 4 (33.3% of the file)
+Extra records if every group were merged: 2
+A strong match shares an email, or two different kinds of signal. A group to review shares one.
+Ignored values: 2 values used, 1 matched nothing in the file. A listed value links no records.
+
+Group 1. Strong match. 2 records
+  Why: Same website: copperleaf.example; Same phone: 5550100141; Same name: copperleaf freight
+  row 2      Copperleaf Freight | https://www.copperleaf.example | accounts@copperleaf.example | (555) 010-0141
+  row 4      Copperleaf Freight, Inc. | copperleaf.example/about | 555.010.0141
+
+Capped: 1 more group is not shown.
+```
+
+Without the list this file has 3 groups. The third was two different companies on one phone number.
 
 A group is a set of records that are likely the same company or person. Likely is not certain. Look at a group before you merge anything. This tool only reports. To merge, use the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) yourself.
 
@@ -681,6 +710,44 @@ A column is checked as an email when its header ends in "email" or "email addres
 
 The email check looks at the shape of the text only. Nothing is looked up and no message is sent, so a well-shaped address can still be one that does not exist. The phone check does not know any country's numbering plan.
 
+### explain_match
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | An export of accounts, contacts or leads. Required. |
+| `row` | whole number | The record to explain, by its row in the file. Row 1 holds the column names, so the first record is row 2. Required. |
+| `close_names`, `email_domains`, `max_shared`, `ignore_values` | | The same as in `find_duplicates`. Give the same ones to explain a group that tool reported. |
+| `name_column`, `website_column`, `email_column`, `phone_column`, `first_name_column`, `last_name_column`, `company_column`, `address_column`, `city_column`, `postal_column` | text | Name a column yourself. |
+
+```json
+{ "name": "explain_match", "arguments": { "file": "crm-accounts.csv", "row": 4 } }
+```
+
+```
+File: crm-accounts.csv
+Records: 12
+Matching on: Account Name (name), Website (website), Billing Email (email), Phone (phone)
+
+Row 4: Copperleaf Freight, Inc. | copperleaf.example/about | 555.010.0141
+
+Cleaned values on this row
+  Website  copperleaf.example  On 2 rows. Links this row.
+  Phone    5550100141          On 2 rows. Links this row.
+  Name     copperleaf freight  On 2 rows. Links this row.
+
+Group 1. Strong match. 2 records, on rows 2, 4.
+
+Tied to
+  row 2      Copperleaf Freight | https://www.copperleaf.example | accounts@copperleaf.example | (555) 010-0141
+    Same website: copperleaf.example
+    Same phone: 5550100141
+    Same name: copperleaf freight
+    Strong on its own: the same email, or two kinds of value agree.
+A group is a strong match only when strong ties join all of its records.
+```
+
+The values shown are the cleaned ones the records were compared on, not the cells as typed. Each value says whether it links this row, is on this row only, is on the ignore list, or is on too many rows to count. A tie is strong on its own when the two rows share an email, or agree on two different kinds of value. A row in no group gets the same list of values and a line that says nothing linked it. At most 20 tied rows are listed.
+
 ### When a call is refused
 
 A path outside the root, a wrong argument or an unreadable file comes back as a normal tool result marked as an error, with one sentence that says why:
@@ -736,7 +803,7 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 ## Limits
 
 - Stdio only. One root folder per server. Start a second server for a second folder.
-- Version 0.2.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
+- Version 0.3.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
 - CSV, TSV and TXT input only, in UTF-8. Export a workbook to CSV first.
 - Files up to 50 MB and 500,000 rows. One input line of the protocol up to 1 MB.
 - Requests are handled one at a time. A large file blocks the server while it is read.
