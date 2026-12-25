@@ -139,7 +139,10 @@ test("the matching engine cleans names, sites, emails and phones the documented 
   assert.equal(match.normalizeName("n/a"), "");
   assert.equal(match.normalizeAddress("100 Main Street, Suite #200"), "100 main st unit 200");
   assert.equal(match.normalizePostal("33912-1234"), "33912");
-  assert.deepEqual(Object.keys(match).sort(), ["findDuplicates", "guessAddressColumns", "guessColumns", "isFreeEmailDomain", "normalizeAddress", "normalizeDomain", "normalizeEmail", "normalizeName", "normalizePhone", "normalizePostal"]);
+  // The engine is the file the Dedupe CLI and the CRM Dedupe Auditor carry, so
+  // it holds more than this server calls. test/shared-engine.test.js pins the
+  // whole list. These are the ones this server uses.
+  ["findDuplicates", "guessAddressColumns", "guessColumns", "groupTies", "normalizeAddress", "normalizeDomain", "normalizeEmail", "normalizeName", "normalizePhone", "normalizePostal", "signalValues", "strongTie"].forEach((name) => assert.equal(typeof match[name], "function", name));
 });
 
 // ---- Fixes from the code review ----
