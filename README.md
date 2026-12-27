@@ -4,12 +4,12 @@
 
 A read-only MCP server for go-to-market operations files.
 
-Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags, find duplicate records, audit lead routing against your rules, check the records behind a forecast and measure how clean each column of a file is. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
+Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags, find duplicate records, audit lead routing against your rules, check the records behind a forecast, measure how clean each column of a file is, count how many deals reached each stage and measure how long deals took to close. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
 
 It is built to be safe to run next to customer data:
 
 - It reads files inside the one folder you name with `--root`, and nowhere else.
-- It writes nothing. Version 0.3.0 has no code that creates, changes or deletes a file.
+- It writes nothing. Version 0.4.0 has no code that creates, changes or deletes a file.
 - It has no network code. Nothing is sent anywhere.
 - It has no dependencies. What is in this repository is what runs.
 
@@ -21,7 +21,7 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 - Teams that want an assistant to work on that data without giving it a shell, a write path or a network path.
 - Anyone who wants to read a small MCP server from end to end. The protocol layer is written by hand in one file.
 
-## The eleven tools
+## The thirteen tools
 
 | Tool | What it does |
 |---|---|
@@ -36,8 +36,10 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 | `check_forecast` | Checks that commit and best case deals are supported by their own records. Record keeping only, no prediction. |
 | `data_health` | Measures how complete and clean each column of any CSV is, least clean first. |
 | `explain_match` | Explains why one record is, or is not, in a duplicate group: its cleaned values, the rows it is tied to and on which values. |
+| `funnel_conversion` | Counts how many records reached each stage, in the stage order you give, and the share that went on to the next. Marks a rate that starts from too few records. |
+| `sales_cycle` | Measures the median and 90th percentile days to close for won and lost deals, overall and by one column. Counts rows whose close date is before the created date. |
 
-The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` and `explain_match` use the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) and the [CRM Dedupe Auditor](https://github.com/shenrydev/crm-dedupe-auditor). `lib/match.js` is the same file in all three, byte for byte, and a test in each pins its hash. The logic is copied into `lib/`, so this server needs none of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health` was written for this server.
+The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` and `explain_match` use the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) and the [CRM Dedupe Auditor](https://github.com/shenrydev/crm-dedupe-auditor). `lib/match.js` is the same file in all three, byte for byte, and a test in each pins its hash. The logic is copied into `lib/`, so this server needs none of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health`, `funnel_conversion` and `sales_cycle` were written for this server.
 
 Every sample company, person, link and number in this repository is made up.
 
@@ -127,12 +129,13 @@ Unknown arguments are refused. So are values of the wrong type or out of range.
 
 ```
 Folder: .
-Data files: 8 (.csv, .tsv and .txt)
+Data files: 9 (.csv, .tsv and .txt)
 
 Path               Bytes  Modified (UTC)
 accounts.csv       1,489  2026-12-22T06:32:02Z
 contacts.csv       2,324  2026-12-23T05:07:26Z
 crm-accounts.csv   1,222  2026-12-22T06:32:02Z
+deal-history.csv   5,024  2026-12-27T02:08:37Z
 forecast.csv       2,995  2026-12-23T05:07:26Z
 leads.csv          2,336  2026-12-22T06:32:02Z
 links.csv          2,179  2026-12-22T06:32:02Z
@@ -748,6 +751,91 @@ A group is a strong match only when strong ties join all of its records.
 
 The values shown are the cleaned ones the records were compared on, not the cells as typed. Each value says whether it links this row, is on this row only, is on the ignore list, or is on too many rows to count. A tie is strong on its own when the two rows share an email, or agree on two different kinds of value. A row in no group gets the same list of values and a line that says nothing linked it. At most 20 tied rows are listed.
 
+### funnel_conversion
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | An export of opportunities with a stage column. Required. |
+| `stages` | list of text | Your stages in order, earliest first, ending with the stage that means won. 2 to 50 stages. Required. |
+| `min_records` | whole number | A rate that starts from fewer records than this is marked as too few to trust. Default 30. |
+| `stage_column` | text | Name the stage column yourself. |
+| `furthest_stage_column` | text | The column that holds the furthest stage a record reached. It is used when a record's own stage is not in the order, as with a lost deal. |
+
+```json
+{ "name": "funnel_conversion", "arguments": { "file": "deal-history.csv", "stages": ["Qualification", "Discovery", "Proposal", "Negotiation", "Closed Won"] } }
+```
+
+```
+File: deal-history.csv
+Records: 48 (46 placed in the stage order, 2 left out)
+Columns used: Stage (stage), Furthest Stage (furthest stage)
+Stage order: Qualification, Discovery, Proposal, Negotiation, Closed Won
+A record counts as having reached its own stage and every stage before it. Open records may still move on, so a rate can rise later.
+
+Stage          Reached  Went on  To the next stage  Note
+Qualification       46       40              87.0%
+Discovery           40       30              75.0%
+Proposal            30       24              80.0%
+Negotiation         24       20              83.3%  too few to trust
+Closed Won          20
+
+First stage to last stage: 20 of 46 (43.5%)
+Too few to trust: 1 rate starts from under 30 records. Change the line with min_records.
+Placed by the furthest stage column: 12 records whose own stage is not in the order.
+Left out, stage not in the order: Closed Lost (2)
+The file does not say how far those records got. Leaving them out makes the rates look higher than they are.
+```
+
+The stage order is yours. The tool does not guess it. A record counts as having reached its own stage and every stage before it, so the count for a stage is every record at that stage or a later one. The rate beside a stage is the share of the records that reached it that also reached the next one.
+
+An export shows where each record is today. A lost deal sits in a lost stage, and that does not say how far it got. If the file has a column for the furthest stage reached, the tool uses it for those records. Records it still cannot place are counted, listed by stage and left out, and the result says that leaving them out makes the rates look higher. Open records may still move on, so a rate can rise later.
+
+`min_records` is a line you choose, not a statistical test. A rate marked as too few to trust is still shown.
+
+### sales_cycle
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | An export of opportunities with a created date, a close date and a result column. Required. |
+| `segment_column` | text | A column to break the numbers down by, such as `Segment` or `Owner`. Default: no breakdown. It is never guessed. |
+| `won_values` | list of text | Result values that mean won. Default: won, closed won, win. |
+| `lost_values` | list of text | Result values that mean lost. Default: lost, closed lost, loss. |
+| `day_first` | true or false | Read `3/4/2026` as 3 April, not March 4. Default false. |
+| `limit` | whole number | Segments to list. Default 20, at most 50. |
+| `created_column`, `closed_column`, `result_column` | text | Name a column yourself. A stage column works as the result when its closed stages say won or lost. |
+
+```json
+{ "name": "sales_cycle", "arguments": { "file": "deal-history.csv", "segment_column": "Segment" } }
+```
+
+```
+File: deal-history.csv
+Deals: 48 (20 won, 14 lost, 14 neither and not measured)
+Columns used: Created Date (created), Close Date (closed), Result (result), Segment (segment)
+Days are whole calendar days from the created date to the close date. A group with few deals gives a rough number, so read the deal count beside it.
+
+Result        Deals measured  Median days  90th percentile  Shortest  Longest
+Won                       18         45.5              172        20      182
+Lost                      13           51              108        14      123
+Won and lost              31           46              123        14      182
+
+Close date before the created date: 2 rows (1 won, 1 lost), left out. Rows 17, 20.
+Could not read a date: 1 won or lost row, left out.
+
+Segment     Won  Median  90th  Lost  Median  90th
+SMB           8      31    34     6      26    38
+Mid-Market    5      50    72     5      55   108
+Enterprise    5     124   182     2      90   123
+```
+
+Days are whole calendar days from the created date to the close date. The median is the middle value. The 90th percentile is the nearest rank: the smallest number of days that at least 90% of the deals closed within.
+
+Only won and lost deals are measured. Result values are compared without regard to letter case or punctuation, so `Closed Won` and `closed-won` are one value. A deal with any other result is counted and not measured.
+
+A row whose close date is before its created date is counted, left out of every number and listed by row, up to 10 rows. That usually means a date was typed wrong or a record was back-dated. Rows with a missing date or a date that cannot be read are counted and left out too.
+
+A segment with only a few deals gives a rough number. The deal count is shown beside each one so you can judge it.
+
 ### When a call is refused
 
 A path outside the root, a wrong argument or an unreadable file comes back as a normal tool result marked as an error, with one sentence that says why:
@@ -803,7 +891,7 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 ## Limits
 
 - Stdio only. One root folder per server. Start a second server for a second folder.
-- Version 0.3.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
+- Version 0.4.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
 - CSV, TSV and TXT input only, in UTF-8. Export a workbook to CSV first.
 - Files up to 50 MB and 500,000 rows. One input line of the protocol up to 1 MB.
 - Requests are handled one at a time. A large file blocks the server while it is read.
@@ -814,6 +902,8 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 - A score is the sum of your rubric's points. It is not a prediction.
 - `audit_lead_routing` matches on one territory column and one owner column. It does not know about round robin, capacity, account ownership or any rule that is not in the rules file.
 - `check_forecast` checks record keeping. It does not predict which deals will close.
+- `funnel_conversion` reads one export, which shows where each record is today. It needs your stage order, and it cannot place a record whose stage is not in that order unless the file has a furthest stage column. Its rates describe the file. They are not a forecast.
+- `sales_cycle` counts whole calendar days between two dates in the file. It does not know about stages, pauses or working days, and a median of a few deals is rough.
 - `data_health` checks the shape of emails and phone numbers. It does not check that an address or a number exists. It counts distinct values exactly up to 2,000,000 values across a file, and says so when a count is a floor.
 - The server does not check that the data in a file is true.
 - An assistant can misread or misreport a result. Check what it tells you against the tool's own text.
@@ -851,7 +941,7 @@ node bin/gtm-mcp.js --root sample
 
 ## More free GTM tools
 
-This is one of seven open source tools in the same series. Each one is free, has no signup, and keeps your data on your machine.
+This is one of eight open source tools in the same series. Each one is free, has no signup, and keeps your data on your machine.
 
 | Tool | What it does | Code |
 |---|---|---|
@@ -859,8 +949,9 @@ This is one of seven open source tools in the same series. Each one is free, has
 | [CRM Dedupe Auditor](https://seankhenry.com/tools/crm-dedupe-auditor) | Finds likely duplicate records in a CRM export and says why each pair matched. Runs in the browser. | [Source](https://github.com/shenrydev/crm-dedupe-auditor) |
 | [Rev Share and Payout Calculator](https://seankhenry.com/tools/rev-share-payout-calculator) | Partner payouts, tiers, holds and statements from one file. Runs in the browser. | [Source](https://github.com/shenrydev/rev-share-payout-calculator) |
 | [Dedupe CLI](https://seankhenry.com/tools/dedupe-cli) | The duplicate finder as a terminal command, with merge plans and cleaned files. | [Source](https://github.com/shenrydev/Dedupe-CLI) |
-| [GTM Agent Skills](https://seankhenry.com/tools/gtm-agent-skills) | Ten skills that teach a coding agent common RevOps jobs. | [Source](https://github.com/shenrydev/gtm-agent-skills) |
+| [GTM Agent Skills](https://seankhenry.com/tools/gtm-agent-skills) | Twelve skills that teach a coding agent common RevOps jobs. | [Source](https://github.com/shenrydev/gtm-agent-skills) |
 | [RevOps Plugin](https://seankhenry.com/tools/revops-plugin) | The skills, an analyst agent and this server in one install for a coding agent. | See its page |
+| [Awesome GTM Engineering](https://seankhenry.com/tools/awesome-gtm-engineering) | A curated list of open source GTM tools, with the license on every entry. | [Source](https://github.com/shenrydev/awesome-gtm-engineering) |
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 

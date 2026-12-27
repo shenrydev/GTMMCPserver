@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0
+
+Two new read-only tools. The server now has thirteen.
+
+- `funnel_conversion` counts how many records reached each stage in an export of opportunities, in the stage order you give, and the share that went on from each stage to the next. A rate that starts from fewer than `min_records` records, 30 unless you change it, is marked as too few to trust. A record whose stage is not in the order is placed by a furthest stage column when the file has one. Otherwise it is counted, listed and left out.
+- `sales_cycle` measures the median and 90th percentile days from the created date to the close date for won and lost deals, overall and by one column you name. Rows whose close date is before the created date are counted, left out and listed by row.
+
+Also in this version:
+
+- Two new modules, `lib/funnel.js` and `lib/cycle.js`. Each loads only `lib/common.js`. `lib/files.js` and `lib/match.js` are unchanged.
+- One new sample file, `deal-history.csv`. All of it is made up.
+- The README list of other tools in the series now has eight tools.
+- The server still writes nothing, has no network code and has no dependencies.
+
 ## 0.3.0
 
 One new read-only tool and an ignore list. The server now has eleven tools.

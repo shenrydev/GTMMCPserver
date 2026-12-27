@@ -5,7 +5,7 @@ This server works on CRM exports, lead lists and campaign links. That is custome
 It is one program with two halves:
 
 - **The protocol layer.** It reads JSON messages from standard input and writes replies to standard output. It is written by hand in `lib/protocol.js` and `lib/stdio.js`.
-- **The tools.** Eleven functions that read a file under the root and return a summary. What they can do is fixed by their code, and tests check it.
+- **The tools.** Thirteen functions that read a file under the root and return a summary. What they can do is fixed by their code, and tests check it.
 
 The server is started by an MCP client, and the client's model decides when to call a tool and with which arguments. Treat every argument as if a stranger wrote it. This server does.
 
@@ -13,7 +13,7 @@ The server is started by an MCP client, and the client's model decides when to c
 
 - It reads regular files inside the folder you name with `--root`. Nothing else.
 - It reads `.csv`, `.tsv` and `.txt` files as data, and `.json` files only as a scoring rubric or as routing rules, of at most 64 KB each.
-- It never writes, creates, renames or deletes a file. Version 0.3.0 has no code that could.
+- It never writes, creates, renames or deletes a file. Version 0.4.0 has no code that could.
 - It never opens a network connection. There is no telemetry, no update check and no login.
 - It starts no other programs.
 - Nothing is kept between calls. There is no cache and no settings file.
@@ -21,7 +21,7 @@ The server is started by an MCP client, and the client's model decides when to c
 
 ## How to check this yourself
 
-1. Read the source. It is one file in `bin` and sixteen in `lib`: `gtm-mcp.js`, then `common.js`, `csv.js`, `dedupe.js`, `files.js`, `forecast.js`, `health.js`, `match.js`, `pipeline.js`, `protocol.js`, `routing.js`, `score.js`, `speed.js`, `stdio.js`, `tools.js`, `utm.js` and `validate.js`.
+1. Read the source. It is one file in `bin` and eighteen in `lib`: `gtm-mcp.js`, then `common.js`, `csv.js`, `cycle.js`, `dedupe.js`, `files.js`, `forecast.js`, `funnel.js`, `health.js`, `match.js`, `pipeline.js`, `protocol.js`, `routing.js`, `score.js`, `speed.js`, `stdio.js`, `tools.js`, `utm.js` and `validate.js`.
 2. Search them for `require(`. Only `files.js` loads Node's file system and path modules. Every other `require` loads a file in this repository. A test fails if that changes.
 3. Search them for `fs.`. Only `files.js` touches the file system, and it calls five functions, all of which read: `realpathSync`, `statSync`, `lstatSync`, `readFileSync` and `readdirSync`. A test fails if another one appears.
 4. Open `package.json`. It lists no dependencies and no install scripts.
@@ -44,7 +44,7 @@ The server is started by an MCP client, and the client's model decides when to c
 | Running text as code | The code has no `eval`, builds no functions from text, and starts no other programs. |
 | A hostile file: huge, binary or broken | Files over 50 MB are refused, and so are files with more than 500,000 rows. A file past a limit is refused whole, never read in part. Files that are not text are refused. |
 | A cell built to make a check slow | Numbers, dates, emails, phone numbers and placeholder values are refused by their length before any pattern runs on them. `data_health` counts distinct values up to a fixed budget of 2,000,000 values for a file and then stops adding to the count. |
-| A flood of output | Every list in a result is capped: rows, groups, owners, values and columns. Cells are cut to a fixed length. The text is cut at 24,000 characters. Each cap is stated in the result. |
+| A flood of output | Every list in a result is capped: rows, groups, owners, segments, stages, values and columns. Cells are cut to a fixed length. The text is cut at 24,000 characters. Each cap is stated in the result. |
 | A cell that takes over a terminal or a log | Text from a file or an argument is never returned raw. Control characters, escape sequences and text-direction overrides are replaced with spaces before anything goes into a result. This covers headers, cells, file names, rubric text, routing rules text and error messages. Replies are also written with the remaining control and text-direction characters escaped. |
 | A cell that forges part of a result | A line break inside a cell becomes a space, so a cell cannot start a new line that looks like the server's own. |
 | A cell that contains a spreadsheet formula | Nothing is written to a file, so there is no saved CSV for a spreadsheet to open. Formula-like cells are returned as the plain text they are. If you paste a result into a spreadsheet yourself, treat those cells with care. |
