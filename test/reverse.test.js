@@ -149,6 +149,30 @@ test("a small target, deal size, rate or count never prints as 0", () => {
   assert.match(tool.text, /\nA +0\.0005% +/);
 });
 
+test("a stage name is checked as it is shown, so none prints blank and none is named twice", () => {
+  const ZERO_WIDTH = "\u200b";
+  const JOINER = "\u200d";
+  const RIGHT_TO_LEFT = "\u202e";
+  const MARK = "\u200f";
+  // A name made only of characters that take no room, or that turn the text around, is refused.
+  [ZERO_WIDTH, ZERO_WIDTH + JOINER + "\u2060", RIGHT_TO_LEFT, MARK + " " + ZERO_WIDTH, "\ufeff", "\u00ad\u00ad", " \t "].forEach((name) => {
+    throwsUsage(() => plan({ stages: ["A", name, "C"] }), /stages item 2 has no visible characters\. Give every stage a name\./);
+    fails({ target: 100, deal_size: 10, stages: ["A", name, "C"], rates: [50, 20] }, /stages item 2 (has no visible characters|cannot be empty)/);
+  });
+  // Two names that print the same are one stage named twice.
+  throwsUsage(() => plan({ stages: ["Lead", "Lead" + ZERO_WIDTH, "Won"] }), /names a stage twice/);
+  throwsUsage(() => plan({ stages: ["Lead", RIGHT_TO_LEFT + "lead", "Won"] }), /names a stage twice/);
+  throwsUsage(() => plan({ stages: ["New  lead", "New lead", "Won"] }), /names a stage twice/);
+  fails({ target: 100, deal_size: 10, stages: ["Lead", "LEAD" + JOINER, "Won"], rates: [50, 20] }, /names a stage twice/);
+  // A name with such a character among its letters is kept, without it.
+  const result = plan({ stages: ["Le" + ZERO_WIDTH + "ad", " Meeting" + MARK, "Won"] });
+  assert.deepEqual(result.stages.map((stage) => stage.name), ["Lead", "Meeting", "Won"]);
+  const shown = reverse.report(result);
+  assert.match(shown.lines.join("\n"), /\nLead +50% +/);
+  assert.deepEqual(shown.data.stages.map((stage) => stage.stage), ["Lead", "Meeting", "Won"]);
+  assert.equal(reverse.cleanName("  A \u200b B\u202e "), "A B");
+});
+
 test("plan refuses inputs that do not fit together", () => {
   throwsUsage(() => plan({ target: 0 }), /target must be a number above 0/);
   throwsUsage(() => plan({ target: -5 }), /target must be a number above 0/);
@@ -158,7 +182,8 @@ test("plan refuses inputs that do not fit together", () => {
   throwsUsage(() => plan({ dealSize: 0 }), /deal_size must be a number above 0/);
   throwsUsage(() => plan({ dealSize: NaN }), /deal_size must be a number above 0/);
   throwsUsage(() => plan({ stages: undefined }), /The stages argument is required/);
-  throwsUsage(() => plan({ stages: ["A", " "] }), /at least two stages/);
+  throwsUsage(() => plan({ stages: ["A"] }), /at least two stages/);
+  throwsUsage(() => plan({ stages: ["A", " "] }), /stages item 2 has no visible characters/);
   throwsUsage(() => plan({ stages: ["A", "a", "B"] }), /names a stage twice/);
   throwsUsage(() => plan({ stages: Array.from({ length: 21 }, (_, index) => "S" + index), rates: Array.from({ length: 20 }, () => 50) }), /at most 20 stages/);
   throwsUsage(() => plan({ rates: undefined }), /The rates argument is required/);

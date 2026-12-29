@@ -848,7 +848,7 @@ This tool reads no file. Every number in it is one you give.
 |---|---|---|
 | `target` | number | The revenue target for the period. Required. |
 | `deal_size` | number | The average size of a won deal. Required. |
-| `stages` | list of text | Your funnel stages in order, earliest first, ending with the stage that means won. 2 to 20 stages. Required. |
+| `stages` | list of text | Your funnel stages in order, earliest first, ending with the stage that means won. 2 to 20 stages. Required. A name is checked as it is shown: characters that take no room or turn the text around are dropped first, a name with nothing left is refused, and two names that then read the same are refused as one stage named twice. |
 | `rates` | list of numbers | The conversion rate in percent from each stage to the next: one number for each step, so one fewer than `stages`. Each is above 0 and at most 100. Required. |
 | `stage_days` | list of numbers | The days it takes to move from each stage to the next: one number for each step, each from 0 to 3,650. Default: none. |
 | `period_end` | text | The last day of the period, as `YYYY-MM-DD`. Default: none, and no create by dates are given. |
