@@ -899,7 +899,7 @@ The same arguments always give the same result. Nothing is looked up, and no rat
 | `average_deal` | number | The average size of a new deal. Default: none, and the new pipeline needed is given as an amount only. |
 | `stage_rates` | list of text | A win rate for a stage, each written as the stage, an equals sign and a percent, such as `"Proposal=25"`. Up to 30. Default: every stage uses `win_rate`. |
 | `closed_stages` | list of text | Stage names that mean a deal is closed. Default: any stage with the whole word closed, won or lost anywhere in it, in any letter case, such as "7 - Closed Won", "Deal Won" or "Won - verbal". Give this list when one of your open stages has one of those words. |
-| `day_first` | true or false | Read `3/4/2026` as 3 April, not March 4. Default false. |
+| `day_first` | true or false | `true` reads `3/4/2027` as 3 April, `false` as March 4. Default: worked out from the dates in the file. The result says which was used. |
 | `limit` | whole number | Records to check to list by row. Default 10, at most 50. |
 | `amount_column`, `stage_column`, `close_date_column`, `created_column` | text | Name a column yourself. |
 
@@ -960,7 +960,15 @@ A deal cannot close in time when its close date is after the period ends, or whe
 
 The weighted pipeline is each deal's amount times the win rate of its stage, for the deals that can close in time. A stage with no rate of its own uses `win_rate`. The expected landing is closed won plus the weighted pipeline, and the expected shortfall is the target less the landing. New pipeline closes at the overall win rate, so the new pipeline needed is the shortfall divided by it. The last create date is the period end less the cycle.
 
-Closed deals are left out and counted. A stage is closed when it has the whole word closed, won or lost anywhere in it, the same rule as the Pipeline Coverage Calculator, unless you give `closed_stages`. A row whose amount or date cannot be read is counted and left out. A deal with no amount counts as 0 and is listed under records to check, with deals whose close date is before `as_of` and deals with no close date.
+Closed deals are left out and counted. A stage is closed when it has the whole word closed, won or lost anywhere in it, the same rule as the Pipeline Coverage Calculator, unless you give `closed_stages`. A row whose amount or date cannot be read is counted and left out.
+
+Amounts and dates are read by the same rules as the Pipeline Coverage Calculator, so the same file gives the same totals in both. A test checks this on a file of mixed formats.
+
+- An amount may carry a currency sign or a three letter code at either end, spaces or apostrophes between groups, and either a point or a comma as the decimal mark: `$12,500.00`, `12 500`, `1.250,50`, `EUR 2000`, `1'000`. A percent such as `25%`, a negative amount, an amount in brackets and anything else that is not a plain amount of zero or more is not read.
+- A date may be written year first (`2027-03-09`, `2027/03/09`, `2027.03.09`), as two numbers and a year (`3/9/2027`, `3-9-2027`, `3.9.27`), or with a month name (`9 Mar 2027`, `9-Mar-2027`, `March 9, 2027`). A time after the date is ignored. A year of two digits is in this century. Dates before 1990 or after 2100 are not read.
+- For two numbers and a year, the day comes first only when a first number in the file is above 12 and no second number is. Otherwise the month comes first. When no date in the file settles it, the result says the dates were read month first. `day_first` sets the order yourself.
+
+A deal with no amount counts as 0 and is listed under records to check, with deals whose close date is before `as_of` and deals with no close date.
 
 ### systems_scorecard
 
