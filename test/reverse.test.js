@@ -123,6 +123,32 @@ test("with no days or no period the result says what is missing", () => {
   assert.ok(!made.lines.some((line) => /Create by|Days to close/.test(line)));
 });
 
+test("a small target, deal size, rate or count never prints as 0", () => {
+  const small = reverse.report(reverse.plan({ target: 0.004, dealSize: 0.0003, stages: ["A", "B"], rates: [0.004] }));
+  assert.equal(small.lines[0], "Target: 0.004 at an average deal size of 0.0003");
+  assert.equal(small.lines[1], "Deals needed: 14 (0.004 / 0.0003 = 13.33, rounded up because part of a deal cannot be closed)");
+  assert.match(small.lines.join("\n"), /\nA +0\.004% +333,334 +333,333\.33\n/);
+  // A figure worked out from the inputs keeps two significant digits when it is under 0.01.
+  const large = reverse.report(reverse.plan({ target: 1, dealSize: 1234567.125, stages: ["A", "B"], rates: [12.3456789] }));
+  assert.equal(large.lines[0], "Target: 1 at an average deal size of 1,234,567.125");
+  assert.equal(large.lines[1], "Deals needed: 1 (1 / 1,234,567.125 = 0.00000081, rounded up because part of a deal cannot be closed)");
+  assert.match(large.lines.join("\n"), /\nA +12\.3457% +1 +0\.0000066\nB +1 +0\.00000081\n/);
+  assert.equal(large.data.dealsExact, 8.1e-7);
+  assert.deepEqual(large.data.stages.map((stage) => stage.exact), [0.0000066, 8.1e-7]);
+  assert.doesNotMatch(small.lines.concat(large.lines).join("\n"), /of 0$|= 0,| 0%/m);
+  // Up to four places for what was typed, two for what was worked out, and no trailing zeros.
+  assert.equal(reverse.typed(0.12345), "0.1235");
+  assert.equal(reverse.typed(18000), "18,000");
+  assert.equal(reverse.typed(0.00012345), "0.00012");
+  assert.equal(reverse.figure(27.7777), "27.78");
+  assert.equal(reverse.figure(0.0049), "0.0049");
+  assert.equal(reverse.figure(0), "0");
+  const tool = call({ target: 5, deal_size: 0.002, stages: ["A", "B"], rates: [0.0005] });
+  assert.equal(tool.isError, false, tool.text);
+  assert.match(tool.text, /^Target: 5 at an average deal size of 0\.002\n/);
+  assert.match(tool.text, /\nA +0\.0005% +/);
+});
+
 test("plan refuses inputs that do not fit together", () => {
   throwsUsage(() => plan({ target: 0 }), /target must be a number above 0/);
   throwsUsage(() => plan({ target: -5 }), /target must be a number above 0/);

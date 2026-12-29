@@ -879,7 +879,7 @@ Must exist before the period starts on 2027-01-01: Lead (2026-12-25), Qualified 
 Create by date already in the past: Lead (2026-12-25). Whatever did not exist by then cannot close inside the period at the stage lengths given.
 ```
 
-The deals needed are the target divided by the deal size. Each earlier stage is the next stage divided by the rate between them. Every figure is worked out at full precision, and a count is rounded up only when it is shown, each one from its own exact figure and never from another rounded count. The `Exact` column shows the figure before rounding.
+The deals needed are the target divided by the deal size. Each earlier stage is the next stage divided by the rate between them. Every figure is worked out at full precision, and a count is rounded up only when it is shown, each one from its own exact figure and never from another rounded count. The `Exact` column shows the figure before rounding. The target, the deal size and each rate are shown with up to four decimal places, and a worked out figure with up to two. A figure under 0.01 is shown with two significant digits, so a small deal size or rate never prints as 0.
 
 The create by date of a stage is the last day of the period less the days from that stage to the close. A stage whose date falls before the period starts needs volume that already exists. A date before `today` has passed, and whatever did not exist by then cannot close inside the period at the stage lengths given.
 
