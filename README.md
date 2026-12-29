@@ -4,12 +4,12 @@
 
 A read-only MCP server for go-to-market operations files.
 
-Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags, find duplicate records, audit lead routing against your rules, check the records behind a forecast, measure how clean each column of a file is, count how many deals reached each stage and measure how long deals took to close. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
+Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags, find duplicate records, audit lead routing against your rules, check the records behind a forecast, measure how clean each column of a file is, count how many deals reached each stage, measure how long deals took to close and work out pipeline coverage. Two more tools need no file: one works backwards from a revenue target to the volume each funnel stage needs, and one scores your answers to thirty questions about your go-to-market systems. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
 
 It is built to be safe to run next to customer data:
 
 - It reads files inside the one folder you name with `--root`, and nowhere else.
-- It writes nothing. Version 0.4.0 has no code that creates, changes or deletes a file.
+- It writes nothing. Version 0.5.0 has no code that creates, changes or deletes a file.
 - It has no network code. Nothing is sent anywhere.
 - It has no dependencies. What is in this repository is what runs.
 
@@ -21,7 +21,7 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 - Teams that want an assistant to work on that data without giving it a shell, a write path or a network path.
 - Anyone who wants to read a small MCP server from end to end. The protocol layer is written by hand in one file.
 
-## The thirteen tools
+## The sixteen tools
 
 | Tool | What it does |
 |---|---|
@@ -38,8 +38,11 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 | `explain_match` | Explains why one record is, or is not, in a duplicate group: its cleaned values, the rows it is tied to and on which values. |
 | `funnel_conversion` | Counts how many records reached each stage, in the stage order you give, and the share that went on to the next. Marks a rate that starts from too few records. |
 | `sales_cycle` | Measures the median and 90th percentile days to close for won and lost deals, overall and by one column. Counts rows whose close date is before the created date. |
+| `reverse_funnel` | Works backwards from a revenue target to the count each funnel stage needs at your rates, and the last day each can be created. Reads no file. |
+| `pipeline_coverage` | Works out the gap to target, the coverage you have and the coverage your win rate calls for, the pipeline that cannot close in time, the weighted pipeline, the new deals needed and the last day to create one. |
+| `systems_scorecard` | Scores your answers to thirty questions in six areas, with a level, the gaps ranked and a 90 day plan. Reads no file. |
 
-The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` and `explain_match` use the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) and the [CRM Dedupe Auditor](https://github.com/shenrydev/crm-dedupe-auditor). `lib/match.js` is the same file in all three, byte for byte, and a test in each pins its hash. The logic is copied into `lib/`, so this server needs none of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health`, `funnel_conversion` and `sales_cycle` were written for this server.
+The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` and `explain_match` use the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) and the [CRM Dedupe Auditor](https://github.com/shenrydev/crm-dedupe-auditor). `lib/match.js` is the same file in all three, byte for byte, and a test in each pins its hash. The logic is copied into `lib/`, so this server needs none of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health`, `funnel_conversion` and `sales_cycle` were written for this server. `reverse_funnel`, `pipeline_coverage` and `systems_scorecard` use the math of the Reverse Funnel Calculator and the Pipeline Coverage Calculator and the questions and scoring of the GTM Systems Scorecard, three browser tools in the same series, rewritten for this server. They give the same numbers on the same inputs.
 
 Every sample company, person, link and number in this repository is made up.
 
@@ -110,7 +113,7 @@ Each result below is what the server returns for that sample, copied from a real
 
 ## The tools in detail
 
-Every tool except `list_files` takes a `file`: a path relative to the root, such as `leads.csv` or `q4/leads.csv`. Data files must end in `.csv`, `.tsv` or `.txt`.
+Thirteen of the tools take a `file`: a path relative to the root, such as `leads.csv` or `q4/leads.csv`. Data files must end in `.csv`, `.tsv` or `.txt`. `list_files` takes a folder. `reverse_funnel` and `systems_scorecard` take no path and read no file.
 
 A column argument takes a header (`"Owner"`), a position (`"1"` is the first column) or `"none"` to switch a guessed column off. Columns are guessed from the headers when you do not name them, and every result says which columns were used.
 
@@ -129,7 +132,7 @@ Unknown arguments are refused. So are values of the wrong type or out of range.
 
 ```
 Folder: .
-Data files: 9 (.csv, .tsv and .txt)
+Data files: 10 (.csv, .tsv and .txt)
 
 Path               Bytes  Modified (UTC)
 accounts.csv       1,489  2026-12-22T06:32:02Z
@@ -139,6 +142,7 @@ deal-history.csv   5,024  2026-12-27T02:08:37Z
 forecast.csv       2,995  2026-12-23T05:07:26Z
 leads.csv          2,336  2026-12-22T06:32:02Z
 links.csv          2,179  2026-12-22T06:32:02Z
+open-deals.csv     2,463  2026-12-29T00:33:15Z
 opportunities.csv  2,409  2026-12-22T06:32:02Z
 routed-leads.csv   2,182  2026-12-23T05:07:26Z
 ```
@@ -836,6 +840,213 @@ A row whose close date is before its created date is counted, left out of every 
 
 A segment with only a few deals gives a rough number. The deal count is shown beside each one so you can judge it.
 
+### reverse_funnel
+
+This tool reads no file. Every number in it is one you give.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `target` | number | The revenue target for the period. Required. |
+| `deal_size` | number | The average size of a won deal. Required. |
+| `stages` | list of text | Your funnel stages in order, earliest first, ending with the stage that means won. 2 to 20 stages. Required. |
+| `rates` | list of numbers | The conversion rate in percent from each stage to the next: one number for each step, so one fewer than `stages`. Each is above 0 and at most 100. Required. |
+| `stage_days` | list of numbers | The days it takes to move from each stage to the next: one number for each step, each from 0 to 3,650. Default: none. |
+| `period_end` | text | The last day of the period, as `YYYY-MM-DD`. Default: none, and no create by dates are given. |
+| `period_start` | text | The first day of the period. Needs `period_end`. With it, a stage that must exist before the period starts is marked. |
+| `today` | text | The date to compare the create by dates with. Needs `period_end`. With it, a date that has passed is marked. The machine's date is never used. |
+
+```json
+{ "name": "reverse_funnel", "arguments": { "target": 500000, "deal_size": 18000, "stages": ["Lead", "Qualified lead", "Meeting", "Opportunity", "Closed won"], "rates": [25, 40, 50, 22], "stage_days": [5, 10, 21, 60], "period_start": "2027-01-01", "period_end": "2027-03-31", "today": "2026-12-29" } }
+```
+
+```
+Target: 500,000 at an average deal size of 18,000
+Deals needed: 28 (500,000 / 18,000 = 27.78, rounded up because part of a deal cannot be closed)
+Lead needed: 2,526, to end with 28 deals at Closed won
+Period: 2027-01-01 to 2027-03-31 (90 days). Today: 2026-12-29
+Full cycle: 96 days from Lead to Closed won
+Every figure is worked out at full precision. Each count is rounded up on its own from its exact figure, because part of a record cannot be created.
+
+Stage           Rate to next  Needed     Exact  Days to close  Create by   Note
+Lead                     25%   2,526  2,525.25             96  2026-12-25  in the past, and before the period starts
+Qualified lead           40%     632    631.31             91  2026-12-30  before the period starts
+Meeting                  50%     253    252.53             81  2027-01-09
+Opportunity              22%     127    126.26             60  2027-01-30
+Closed won                        28     27.78              0  2027-03-31
+
+The full cycle is 96 days and the period is 90 days long. Lead volume created on the first day of the period cannot close inside it.
+Must exist before the period starts on 2027-01-01: Lead (2026-12-25), Qualified lead (2026-12-30). Volume created inside the period is too late for these at the stage lengths given.
+Create by date already in the past: Lead (2026-12-25). Whatever did not exist by then cannot close inside the period at the stage lengths given.
+```
+
+The deals needed are the target divided by the deal size. Each earlier stage is the next stage divided by the rate between them. Every figure is worked out at full precision, and a count is rounded up only when it is shown, each one from its own exact figure and never from another rounded count. The `Exact` column shows the figure before rounding.
+
+The create by date of a stage is the last day of the period less the days from that stage to the close. A stage whose date falls before the period starts needs volume that already exists. A date before `today` has passed, and whatever did not exist by then cannot close inside the period at the stage lengths given.
+
+The same arguments always give the same result. Nothing is looked up, and no rate is suggested.
+
+### pipeline_coverage
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | An export of open deals with an amount column. Stage, close date and created date columns are used when the file has them. Required. |
+| `target` | number | The revenue target for the period. Required. |
+| `closed_won` | number | The amount already closed won in the period. Default 0. |
+| `win_rate` | number | Your overall win rate in percent, from 0 to 100. Required. |
+| `cycle_days` | number | The average days from creating a deal to closing it, from 0 to 3,660. Required. |
+| `as_of` | text | The date the export was taken, as `YYYY-MM-DD`. Required. There is no default, so the same file and arguments always give the same answer. |
+| `period_end` | text | The last day of the period, as `YYYY-MM-DD`. Required. |
+| `average_deal` | number | The average size of a new deal. Default: none, and the new pipeline needed is given as an amount only. |
+| `stage_rates` | list of text | A win rate for a stage, each written as the stage, an equals sign and a percent, such as `"Proposal=25"`. Up to 30. Default: every stage uses `win_rate`. |
+| `closed_stages` | list of text | Stage names that mean a deal is closed. Default: any stage that starts with "Closed", or is "Won" or "Lost". |
+| `day_first` | true or false | Read `3/4/2026` as 3 April, not March 4. Default false. |
+| `limit` | whole number | Records to check to list by row. Default 10, at most 50. |
+| `amount_column`, `stage_column`, `close_date_column`, `created_column` | text | Name a column yourself. |
+
+```json
+{ "name": "pipeline_coverage", "arguments": { "file": "open-deals.csv", "target": 1000000, "closed_won": 380000, "win_rate": 25, "cycle_days": 40, "as_of": "2027-02-15", "period_end": "2027-03-31", "average_deal": 35000, "stage_rates": ["Discovery=10", "Qualified=15", "Proposal=25", "Negotiation=45", "Contract sent=70"], "limit": 3 } }
+```
+
+```
+File: open-deals.csv
+Rows: 40 (40 open deals counted, 0 closed and left out, 0 left out as unreadable)
+Columns used: Amount (amount), Stage (stage), Close date (close date), Created date (created)
+As of 2027-02-15, with 44 days left to 2027-03-31. Win rate 25%, cycle 40 days.
+The coverage needed is 1 divided by your own win rate, not a rule of thumb. A deal cannot close in time when its close date is after the period ends, or when it was created so recently that an average cycle runs past the end.
+
+Target                           1,000,000
+Closed won                         380,000
+Left to close, the gap             620,000
+Open pipeline                    1,469,000  40 deals
+Cannot close in time               225,000  6 deals
+Pipeline that can close in time  1,244,000  34 deals
+Weighted pipeline                  398,050  each stage at its win rate
+Expected landing                   778,050  closed won plus weighted pipeline
+Expected shortfall                 221,950
+
+Coverage you have: 2.37x of what is left to close, and 2.01x counting only pipeline that can close in time.
+Coverage you need: 4.00x, which is 1 divided by the 25% win rate.
+New pipeline needed: 887,800, the shortfall divided by the win rate.
+New deals needed: 26, at an average deal of 35,000.
+Last create date: 2027-02-19, 4 days after the as-of date. It is the period end less the 40 day cycle.
+
+Cannot close in time: 6 deals, 225,000
+  Close date after the period ends: 6 deals, 225,000
+  Created too recently for the cycle: 0 deals, 0
+
+Stage          Deals   Amount  Can close in time  Win rate  Weighted
+Discovery          9  251,000            134,000       10%    13,400
+Qualified         10  328,000            252,000       15%    37,800
+Proposal          10  427,000            395,000       25%    98,750
+Negotiation        7  304,000            304,000       45%   136,800
+Contract sent      4  159,000            159,000       70%   111,300
+
+Records to check: 5 deals
+  Close date before the as-of date: 3 deals, 69,000
+  No amount: 1 deal
+  No close date: 1 deal, 31,000
+  row 7      Proposal | 27,000 | close 2027-02-05
+             Close date before the as-of date
+  row 11     Qualified | no amount | close 2027-03-15
+             No amount
+  row 21     Proposal | 31,000
+             No close date
+Capped: 2 more records are not shown.
+```
+
+The gap is the target less what is closed won. The coverage you have is the open pipeline divided by the gap. The coverage you need is 1 divided by your own win rate: 4.00x at 25%. A fixed rule of thumb such as 3x is only right at a win rate of one in three.
+
+A deal cannot close in time when its close date is after the period ends, or when it was created so recently that an average cycle runs past the end. Those deals are counted on their own and left out of the pipeline that can close in time and of the weighted pipeline. A check that needs a column the file does not have is reported as not checked.
+
+The weighted pipeline is each deal's amount times the win rate of its stage, for the deals that can close in time. A stage with no rate of its own uses `win_rate`. The expected landing is closed won plus the weighted pipeline, and the expected shortfall is the target less the landing. New pipeline closes at the overall win rate, so the new pipeline needed is the shortfall divided by it. The last create date is the period end less the cycle.
+
+Closed deals are left out. A row whose amount or date cannot be read is counted and left out. A deal with no amount counts as 0 and is listed under records to check, with deals whose close date is before `as_of` and deals with no close date.
+
+### systems_scorecard
+
+This tool reads no file. It scores answers to thirty fixed questions in six areas: CRM data quality, lead routing and speed to lead, pipeline and forecasting, reporting and attribution, tools and automation, and AI and agent readiness. The questions and their four answer levels are in the tool's schema, one key for each question, so an MCP client can read them to you.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `answers` | object | One answer for each question you can answer, keyed by the question id. An answer is the level that fits, `0` to `3`, or `"n"` for not sure, or `"x"` for does not apply. Required. |
+| `limit` | whole number | Ranked gaps to list in full. Default 10, at most 30. |
+
+The example is a made-up company. Its answers are in `lib/questions.js`:
+
+```json
+{
+  "name": "systems_scorecard",
+  "arguments": {
+    "answers": {
+      "crm-duplicates": 1, "crm-required-fields": 2, "crm-ownership": 1, "crm-definitions": 0, "crm-stale-records": 1,
+      "routing-assignment": 3, "routing-response-time": 1, "routing-target": 0, "routing-after-hours": 0, "routing-existing-accounts": 2,
+      "pipeline-stage-criteria": 2, "pipeline-close-dates": 1, "pipeline-forecast-method": 2, "pipeline-loss-reasons": 3, "pipeline-handoff": 1,
+      "reporting-one-source": 1, "reporting-lead-source": 2, "reporting-attribution": "n", "reporting-funnel": 1, "reporting-partner-payouts": "x",
+      "tools-inventory": 3, "tools-sync-failures": 0, "tools-manual-work": 1, "tools-change-control": 1, "tools-access": 2,
+      "ai-written-rules": 0, "ai-undo": "n", "ai-data-readiness": 1, "ai-approval": 0, "ai-written-jobs": 2
+    },
+    "limit": 3
+  }
+}
+```
+
+```
+Questions: 30 (30 answered, 2 not sure, 1 marked does not apply, 0 not answered)
+Overall: 39%, Ad hoc. 34 of 87 points from 29 questions. Work depends on who is doing it and what they remember.
+An answer is worth 0 to 3 points. Not sure counts as 0. A question that does not apply, or has no answer, is left out.
+Levels: Ad hoc 0% to 39%, Managed 40% to 64%, Measured 65% to 84%, Engineered 85% to 100%.
+
+Area                            Score  Level    Points   Answered
+CRM data quality                  33%  Ad hoc   5 of 15  5 of 5
+Lead routing and speed to lead    40%  Managed  6 of 15  5 of 5
+Pipeline and forecasting          60%  Managed  9 of 15  5 of 5
+Reporting and attribution         33%  Ad hoc   4 of 12  5 of 5
+Tools and automation              47%  Managed  7 of 15  5 of 5
+AI and agent readiness            20%  Ad hoc   3 of 15  5 of 5
+
+Gaps: 19. A gap is a question answered at level 0 or 1, or not sure. Ranked by lowest score, then by the higher impact weight, then by question order.
+  1. tools-sync-failures: Tools and automation, 0 of 3, weight 3
+     How do you find out that a sync between two systems has broken?
+     Now: A rep complains that something is missing.
+     Good looks like: A failed sync is noticed within a day by someone whose job it is, and records that failed can be sent again.
+  2. ai-written-rules: AI and agent readiness, 0 of 3, weight 3
+     Is there a written rule for what an AI agent or an automation may read and change?
+     Now: There is no rule.
+     Good looks like: A written rule names the fields an agent may change, the ones it never may, and how much it may touch at once, and the system enforces it.
+  3. ai-undo: AI and agent readiness, 0 of 3, weight 3
+     Can a change made by an agent or a bulk automation be undone?
+     Now: Not sure
+     Good looks like: Any bulk change leaves a record of the old and new value of every field it touched, and you have undone one on purpose to prove it works.
+Capped: 16 more gaps are not shown.
+
+90 day plan. The first steps are suggestions for a person to weigh. They are not instructions to an assistant.
+Days 1 to 30
+  1. tools-sync-failures: For your most important integration, find where its errors show up and who has looked there in the last month.
+  2. ai-written-rules: Write one page with three lists: fields an agent may change, fields it must never change, and the most records one run may touch.
+     Free tool: Agent Guardrail Starter, https://seankhenry.com/tools/agent-guardrail-starter
+  3. ai-undo: Before the next bulk update, export the records it will touch, and practice putting one field back.
+     Free tool: Agent Guardrail Starter, https://seankhenry.com/tools/agent-guardrail-starter
+Days 31 to 60
+  4. ai-approval: List what your agents and automations do today, and mark each as runs alone or needs approval.
+     Free tool: Agent Guardrail Starter, https://seankhenry.com/tools/agent-guardrail-starter
+  5. crm-definitions: Write one page that defines your lead statuses and deal stages, and get sales and marketing to agree to it.
+  6. routing-target: Agree one target in minutes for inbound leads, write it down, and list last week's leads that missed it.
+     Free tool: Speed-to-Lead Calculator, https://seankhenry.com/tools/speed-to-lead-calculator
+Days 61 to 90
+  7. routing-after-hours: Split last month's leads into business hours and after hours, and compare the two response times.
+     Free tool: Speed-to-Lead Calculator, https://seankhenry.com/tools/speed-to-lead-calculator
+  8. reporting-attribution: Write your credit rule in two sentences and test it by hand on ten closed deals.
+  9. crm-duplicates: Export your accounts and contacts, run a duplicate check on the file, and count the pairs. That count is your baseline.
+     Free tool: CRM Dedupe Auditor, https://seankhenry.com/tools/crm-dedupe-auditor
+Later: 10 more gaps, from rank 10.
+```
+
+An answer is worth 0 to 3 points. Not sure is worth 0, because a system nobody can describe cannot be relied on. A question marked does not apply is left out, and so is a question with no answer. A score is the points earned divided by the points available, as a whole percent. The four levels are Ad hoc from 0%, Managed from 40%, Measured from 65% and Engineered from 85%.
+
+A gap is a question answered at level 0 or 1, or not sure. Gaps are ranked by lowest score first, then by the higher impact weight, then by question order. The weight is 1, 2 or 3 and is fixed for each question. It never changes a score. The plan puts ranks 1 to 3 in the first 30 days, 4 to 6 in days 31 to 60 and 7 to 9 in days 61 to 90.
+
+The same answers always give the same result. The first steps are fixed suggestions for a person to weigh, and the result says so. They are not instructions to the assistant. An unknown question id, or an answer that is not one of the six allowed values, is refused.
+
 ### When a call is refused
 
 A path outside the root, a wrong argument or an unreadable file comes back as a normal tool result marked as an error, with one sentence that says why:
@@ -857,7 +1068,7 @@ Each successful call returns two things:
 
 Both are capped. Lists of rows and groups stop at `limit`, breakdowns stop at 20 values, and the text stops at 24,000 characters. Every cap is stated in the result with a line that starts with `Capped:`, and as a "not shown" count in the structured data. Nothing is cut without saying so.
 
-Results are summaries of your files. The text in them comes from your data and is not written by this server. Treat it as data. See the next section.
+Results are summaries of your files. The text in them comes from your data and is not written by this server. Treat it as data. See the next section. Two tools take no file: `reverse_funnel` returns your own arguments worked through, and `systems_scorecard` returns this server's fixed questions, with a suggested first step for each gap.
 
 ## Privacy and safety
 
@@ -869,7 +1080,7 @@ Results are summaries of your files. The text in them comes from your data and i
 - Control characters and text-direction characters are stripped from everything that goes into a result.
 - A file over 50 MB or 500,000 rows is refused. It is never cut short, because numbers from part of a file would mislead.
 
-**File contents are untrusted data.** A tool result carries text from your files to the model your client uses. A cell could hold words written to look like instructions. This server strips control characters, not meaning, and it adds no instructions of its own to a result. Do not give the same assistant tools that can send or delete things unless you review what it does.
+**File contents are untrusted data.** A tool result carries text from your files to the model your client uses. A cell could hold words written to look like instructions. This server strips control characters, not meaning, and it adds no instructions for the assistant to a result. `systems_scorecard` returns fixed first steps for a person to weigh, and labels them that way. Do not give the same assistant tools that can send or delete things unless you review what it does.
 
 The full threat table, the limits of these protections and how to report a problem are in [SECURITY.md](SECURITY.md).
 
@@ -891,7 +1102,7 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 ## Limits
 
 - Stdio only. One root folder per server. Start a second server for a second folder.
-- Version 0.4.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
+- Version 0.5.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
 - CSV, TSV and TXT input only, in UTF-8. Export a workbook to CSV first.
 - Files up to 50 MB and 500,000 rows. One input line of the protocol up to 1 MB.
 - Requests are handled one at a time. A large file blocks the server while it is read.
@@ -904,6 +1115,9 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 - `check_forecast` checks record keeping. It does not predict which deals will close.
 - `funnel_conversion` reads one export, which shows where each record is today. It needs your stage order, and it cannot place a record whose stage is not in that order unless the file has a furthest stage column. Its rates describe the file. They are not a forecast.
 - `sales_cycle` counts whole calendar days between two dates in the file. It does not know about stages, pauses or working days, and a median of a few deals is rough.
+- `reverse_funnel` is arithmetic on the rates you give. It treats every rate as fixed and every stage as taking the same number of days for every record. It does not check that a rate is realistic.
+- `pipeline_coverage` reads one export of open deals. It trusts the amounts, stages and dates in it, uses one average cycle for every deal, and has no view of deals that are not in the file. The weighted pipeline is your rates times your amounts. It is not a forecast.
+- `systems_scorecard` scores what you tell it. The questions, levels and weights are fixed and are one person's view of what good looks like. The levels are cut-offs on a percent and compare you with no other company.
 - `data_health` checks the shape of emails and phone numbers. It does not check that an address or a number exists. It counts distinct values exactly up to 2,000,000 values across a file, and says so when a count is a floor.
 - The server does not check that the data in a file is true.
 - An assistant can misread or misreport a result. Check what it tells you against the tool's own text.
@@ -923,7 +1137,7 @@ cd gtmmcpserver
 node --test
 ```
 
-There is nothing to install and nothing to build. The tests cover the protocol layer, each tool against the samples, every path escape listed above, hostile cells, bad arguments, oversized lines, and static checks that the code has no write calls and no network modules.
+There is nothing to install and nothing to build. The tests cover the protocol layer, each tool against the samples or its example, every path escape listed above, hostile cells, bad arguments, oversized lines, and static checks that the code has no write calls and no network modules.
 
 To talk to the server by hand, start it and type one JSON message per line:
 

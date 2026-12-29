@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
-const LIB = ["common.js", "csv.js", "cycle.js", "dedupe.js", "files.js", "forecast.js", "funnel.js", "health.js", "match.js", "pipeline.js", "protocol.js", "routing.js", "score.js", "speed.js", "stdio.js", "tools.js", "utm.js", "validate.js"];
+const LIB = ["common.js", "coverage.js", "csv.js", "cycle.js", "dedupe.js", "files.js", "forecast.js", "funnel.js", "health.js", "match.js", "pipeline.js", "protocol.js", "questions.js", "reverse.js", "routing.js", "score.js", "scorecard.js", "speed.js", "stdio.js", "tools.js", "utm.js", "validate.js"];
 const sources = ["bin/gtm-mcp.js"].concat(LIB.map((name) => "lib/" + name));
 const reversed = (words) => words.map((word) => word.split("").reverse().join(""));
 
@@ -33,7 +33,7 @@ function codeOnly(text) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-mcp-server");
-  assert.equal(pkg.version, "0.4.0");
+  assert.equal(pkg.version, "0.5.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.author, "Sean Henry");
@@ -79,8 +79,12 @@ test("only files.js loads the file system and path modules, and everything else 
     "lib/health.js": ["./common.js"],
     "lib/funnel.js": ["./common.js"],
     "lib/cycle.js": ["./common.js"],
+    "lib/reverse.js": ["./common.js"],
+    "lib/coverage.js": ["./common.js"],
+    "lib/questions.js": [],
+    "lib/scorecard.js": ["./common.js", "./questions.js"],
     "lib/files.js": ["node:fs", "node:path", "./csv.js", "./common.js"],
-    "lib/tools.js": ["./common.js", "./validate.js", "./pipeline.js", "./speed.js", "./score.js", "./utm.js", "./dedupe.js", "./routing.js", "./forecast.js", "./health.js", "./funnel.js", "./cycle.js"],
+    "lib/tools.js": ["./common.js", "./validate.js", "./pipeline.js", "./speed.js", "./score.js", "./utm.js", "./dedupe.js", "./routing.js", "./forecast.js", "./health.js", "./funnel.js", "./cycle.js", "./reverse.js", "./coverage.js", "./scorecard.js", "./questions.js"],
     "lib/protocol.js": ["./common.js", "./validate.js", "./tools.js"],
     "lib/stdio.js": ["./protocol.js"],
   };
@@ -226,6 +230,12 @@ test("the sample output in the README is what the tools return for the samples",
     ["data_health", { file: "contacts.csv" }],
     ["funnel_conversion", { file: "deal-history.csv", stages: ["Qualification", "Discovery", "Proposal", "Negotiation", "Closed Won"] }],
     ["sales_cycle", { file: "deal-history.csv", segment_column: "Segment" }],
+    ["reverse_funnel", { target: 500000, deal_size: 18000, stages: ["Lead", "Qualified lead", "Meeting", "Opportunity", "Closed won"], rates: [25, 40, 50, 22], stage_days: [5, 10, 21, 60], period_start: "2027-01-01", period_end: "2027-03-31", today: "2026-12-29" }],
+    [
+      "pipeline_coverage",
+      { file: "open-deals.csv", target: 1000000, closed_won: 380000, win_rate: 25, cycle_days: 40, as_of: "2027-02-15", period_end: "2027-03-31", average_deal: 35000, stage_rates: ["Discovery=10", "Qualified=15", "Proposal=25", "Negotiation=45", "Contract sent=70"], limit: 3 },
+    ],
+    ["systems_scorecard", { answers: require("../lib/questions.js").EXAMPLE, limit: 3 }],
     ["preview_file", { file: "../package.json" }],
   ];
   calls.forEach(([name, args]) => {
@@ -265,7 +275,7 @@ test("the sample data is made up: .example domains, 555-01 phone numbers, no rea
     Array.from(text.matchAll(/\b[\w-]+\.(com|net|org|io|co|ai|dev|app)\b/gi)).forEach((found) => assert.fail(`${name} names a real-looking domain: ${found[0]}`));
     Array.from(text.matchAll(/\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g)).forEach((found) => assert.match(found[0].replace(/\D/g, ""), /^55501\d{5}$/, `${name}: ${found[0]}`));
   });
-  assert.deepEqual(fs.readdirSync(path.join(root, "sample")).sort(), ["accounts.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "opportunities.csv", "routed-leads.csv", "routing-rules.json", "rubric.json"]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "sample")).sort(), ["accounts.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "open-deals.csv", "opportunities.csv", "routed-leads.csv", "routing-rules.json", "rubric.json"]);
 });
 
 // The house rules for every file in the repository.

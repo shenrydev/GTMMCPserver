@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0
+
+Three new read-only tools. The server now has sixteen.
+
+- `reverse_funnel` works backwards from a revenue target: the deals it takes at your average deal size, then the count each earlier stage needs at the conversion rates you give. With days between stages and a period end, it gives the last day each stage can be created and still close in the period, and marks a date that is before the period starts or, when you give `today`, already past. It reads no file.
+- `pipeline_coverage` reads an export of open deals and takes your target, closed won, win rate, cycle days, as-of date and period end. It returns the gap, the coverage you have and the coverage your win rate calls for, the pipeline that cannot close in time, the weighted pipeline, the new deals needed and the last day to create one. A win rate for a stage can be given with `stage_rates`.
+- `systems_scorecard` scores answers to thirty fixed questions in six areas. It returns a score and a level for each area and overall, the gaps ranked, and a 90 day plan of first steps. It reads no file.
+
+The three use the math of the Reverse Funnel Calculator and the Pipeline Coverage Calculator and the questions and scoring of the GTM Systems Scorecard, rewritten for this server. Tests check that they give the same numbers on those tools' examples.
+
+Also in this version:
+
+- Four new modules: `lib/reverse.js`, `lib/coverage.js`, `lib/scorecard.js` and `lib/questions.js`. The first two load only `lib/common.js`. `lib/scorecard.js` also loads `lib/questions.js`, which is content only. `lib/files.js` and `lib/match.js` are unchanged.
+- `lib/validate.js` now checks two more kinds of argument: a value from a fixed list, and an object that names every key it may hold. An unknown key is refused, and the checked object has no prototype. A list may now hold numbers, each with a minimum and a maximum.
+- A tool that reads no file says so at the end of its description, in place of the sentence about the user's file.
+- One new sample file, `open-deals.csv`. All of it is made up.
+- The README list of other tools in the series is up to date.
+- The server still writes nothing, has no network code and has no dependencies.
+
 ## 0.4.0
 
 Two new read-only tools. The server now has thirteen.

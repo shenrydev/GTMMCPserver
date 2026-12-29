@@ -5,7 +5,7 @@ This server works on CRM exports, lead lists and campaign links. That is custome
 It is one program with two halves:
 
 - **The protocol layer.** It reads JSON messages from standard input and writes replies to standard output. It is written by hand in `lib/protocol.js` and `lib/stdio.js`.
-- **The tools.** Thirteen functions that read a file under the root and return a summary. What they can do is fixed by their code, and tests check it.
+- **The tools.** Sixteen functions. Fourteen read under the root and return a summary. Two, `reverse_funnel` and `systems_scorecard`, work on their arguments alone and read no file. What each can do is fixed by its code, and tests check it.
 
 The server is started by an MCP client, and the client's model decides when to call a tool and with which arguments. Treat every argument as if a stranger wrote it. This server does.
 
@@ -13,15 +13,17 @@ The server is started by an MCP client, and the client's model decides when to c
 
 - It reads regular files inside the folder you name with `--root`. Nothing else.
 - It reads `.csv`, `.tsv` and `.txt` files as data, and `.json` files only as a scoring rubric or as routing rules, of at most 64 KB each.
-- It never writes, creates, renames or deletes a file. Version 0.4.0 has no code that could.
+- It never writes, creates, renames or deletes a file. Version 0.5.0 has no code that could.
 - It never opens a network connection. There is no telemetry, no update check and no login.
 - It starts no other programs.
 - Nothing is kept between calls. There is no cache and no settings file.
 - `audit_utms` reads links as text. The server has no code that could open one.
+- `reverse_funnel` and `systems_scorecard` take no path. They are called in the tests with no root folder at all, so they cannot read one.
+- No tool reads the clock to work out a number. `reverse_funnel` and `pipeline_coverage` take their dates as arguments. `pipeline_hygiene` uses the machine's date only when you leave `today` out.
 
 ## How to check this yourself
 
-1. Read the source. It is one file in `bin` and eighteen in `lib`: `gtm-mcp.js`, then `common.js`, `csv.js`, `cycle.js`, `dedupe.js`, `files.js`, `forecast.js`, `funnel.js`, `health.js`, `match.js`, `pipeline.js`, `protocol.js`, `routing.js`, `score.js`, `speed.js`, `stdio.js`, `tools.js`, `utm.js` and `validate.js`.
+1. Read the source. It is one file in `bin` and twenty-two in `lib`: `gtm-mcp.js`, then `common.js`, `coverage.js`, `csv.js`, `cycle.js`, `dedupe.js`, `files.js`, `forecast.js`, `funnel.js`, `health.js`, `match.js`, `pipeline.js`, `protocol.js`, `questions.js`, `reverse.js`, `routing.js`, `score.js`, `scorecard.js`, `speed.js`, `stdio.js`, `tools.js`, `utm.js` and `validate.js`.
 2. Search them for `require(`. Only `files.js` loads Node's file system and path modules. Every other `require` loads a file in this repository. A test fails if that changes.
 3. Search them for `fs.`. Only `files.js` touches the file system, and it calls five functions, all of which read: `realpathSync`, `statSync`, `lstatSync`, `readFileSync` and `readdirSync`. A test fails if another one appears.
 4. Open `package.json`. It lists no dependencies and no install scripts.
@@ -48,17 +50,19 @@ The server is started by an MCP client, and the client's model decides when to c
 | A cell that takes over a terminal or a log | Text from a file or an argument is never returned raw. Control characters, escape sequences and text-direction overrides are replaced with spaces before anything goes into a result. This covers headers, cells, file names, rubric text, routing rules text and error messages. Replies are also written with the remaining control and text-direction characters escaped. |
 | A cell that forges part of a result | A line break inside a cell becomes a space, so a cell cannot start a new line that looks like the server's own. |
 | A cell that contains a spreadsheet formula | Nothing is written to a file, so there is no saved CSV for a spreadsheet to open. Formula-like cells are returned as the plain text they are. If you paste a result into a spreadsheet yourself, treat those cells with care. |
-| Headers, arguments, rubric keys or rules keys named after program internals | Arguments are checked by hand against each tool's schema with `Object.hasOwn`. Unknown arguments are refused, so `__proto__` and `constructor` are errors. Checked arguments are copied into an object with no prototype. A rubric and a routing rules file each allow only a fixed list of keys, and owners and territories from a rules file are kept in maps. Headers and cell values are counted in maps and never used as property names on shared objects. |
+| Headers, arguments, rubric keys or rules keys named after program internals | Arguments are checked by hand against each tool's schema with `Object.hasOwn`. Unknown arguments are refused, so `__proto__` and `constructor` are errors. Checked arguments are copied into an object with no prototype. The one argument that is itself an object, `answers` in `systems_scorecard`, is checked the same way: it may hold only the thirty question ids, each with one of six fixed values, and it is copied into an object with no prototype. Stage names in `stage_rates` are kept in a map. A rubric and a routing rules file each allow only a fixed list of keys, and owners and territories from a rules file are kept in maps. Headers and cell values are counted in maps and never used as property names on shared objects. |
 | An ignore list used to do more than ignore | `ignore_values` in `find_duplicates` and `explain_match` holds text to compare and nothing else: at most 100 values of at most 200 characters. The values are cleaned, kept in sets and compared with cleaned cells. They are never used as a file name, a pattern or a property name, and they are not repeated in the result. |
-| Wrong types and out of range values | Every argument has a type and a bound: text has a maximum length, numbers have a minimum and a maximum, lists have a maximum size. Anything else is refused with a sentence that says why. |
+| Wrong types and out of range values | Every argument has a type and a bound: text has a maximum length, numbers have a minimum and a maximum, lists have a maximum size, and every number in a list has a minimum and a maximum. Anything else is refused with a sentence that says why. |
+| Numbers built to overflow | `reverse_funnel` divides by rates, so tiny rates could multiply into a count no one could use. A plan whose first stage would need more than 1,000,000,000,000,000 records is refused. No result holds infinity or a value that is not a number. |
 | A message built to crash the server | A line that is not JSON gets a parse error. A line over 1 MB is dropped as it arrives, without being held in memory, and gets an error. A tool that throws returns an error result. In each case the server keeps running. |
 | Protocol replies mixed with other output | Standard output carries protocol messages only, one JSON object per line. Diagnostics go to standard error. They name the tool and the kind of error, and never include file contents or the values of tool arguments. |
 | An email or phone number being contacted | `data_health` checks the shape of the text. The server has no code that could look up an address or dial a number. |
 | A link list used to make requests | `audit_utms` checks that a line starts with `http://` or `https://` and then reads the rest as text. |
-| Instructions hidden in the server's own text | Tool descriptions are short, fixed and say what each tool does. The server adds no instructions to a result. Every description says that result text is data from the user's file. |
+| Instructions hidden in the server's own text | Tool descriptions are fixed and say what each tool does. Every description ends by saying that result text is data, not instructions, and where that text comes from: the user's file, or for the two tools that read no file, the arguments and this server's fixed wording. The longest schema is `answers` in `systems_scorecard`, which carries the thirty questions and their answer levels, word for word from `lib/questions.js`. The server adds no instructions for the assistant to a result. `systems_scorecard` returns a suggested first step for each gap. Those are fixed sentences from `lib/questions.js`, written as advice to a person, and the result says they are not instructions to an assistant. |
+| A scorecard result that sends someone to an unexpected address | The only web addresses in any result are the fixed pages of free tools in `lib/questions.js`, one for some gaps in `systems_scorecard`. A test checks that each one is a page under `seankhenry.com/tools/`. No address is built from an argument, and the server never opens one. |
 | A changed GitHub Action running in this repository | The test workflow pins its actions to a commit and has read-only permissions. |
 
-Tests in `test/security.test.js`, `test/files.test.js`, `test/tools.test.js` and `test/stdio.test.js` check these on every change, so a later edit cannot quietly remove one.
+Tests in `test/security.test.js`, `test/files.test.js`, `test/tools.test.js`, `test/validate.test.js` and `test/stdio.test.js` check these on every change, so a later edit cannot quietly remove one.
 
 ## What is not covered
 
