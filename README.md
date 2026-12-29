@@ -1053,7 +1053,7 @@ An answer is worth 0 to 3 points. Not sure is worth 0, because a system nobody c
 
 A gap is a question answered at level 0 or 1, or not sure. Gaps are ranked by lowest score first, then by the higher impact weight, then by question order. The weight is 1, 2 or 3 and is fixed for each question. It never changes a score. The plan puts ranks 1 to 3 in the first 30 days, 4 to 6 in days 31 to 60 and 7 to 9 in days 61 to 90.
 
-The same answers always give the same result. The first steps are fixed suggestions for a person to weigh, and the result says so. They are not instructions to the assistant. An unknown question id, or an answer that is not one of the six allowed values, is refused.
+The same answers always give the same result. The first steps are fixed suggestions for a person to weigh, and the result says so, in the text and in a `note` field of the structured data. They are not instructions to the assistant. An unknown question id, or an answer that is not one of the six allowed values, is refused.
 
 ### When a call is refused
 
@@ -1088,7 +1088,7 @@ Results are summaries of your files. The text in them comes from your data and i
 - Control characters and text-direction characters are stripped from everything that goes into a result.
 - A file over 50 MB or 500,000 rows is refused. It is never cut short, because numbers from part of a file would mislead.
 
-**File contents are untrusted data.** A tool result carries text from your files to the model your client uses. A cell could hold words written to look like instructions. This server strips control characters, not meaning, and it adds no instructions for the assistant to a result. `systems_scorecard` returns fixed first steps for a person to weigh, and labels them that way. Do not give the same assistant tools that can send or delete things unless you review what it does.
+**File contents are untrusted data.** A tool result carries text from your files to the model your client uses. A cell could hold words written to look like instructions. This server strips control characters, not meaning, and it adds no instructions for the assistant to a result. `systems_scorecard` returns fixed first steps for a person to weigh, and labels them that way in both the text and the structured data. Do not give the same assistant tools that can send or delete things unless you review what it does.
 
 The full threat table, the limits of these protections and how to report a problem are in [SECURITY.md](SECURITY.md).
 
