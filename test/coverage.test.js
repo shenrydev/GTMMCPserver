@@ -149,6 +149,30 @@ test("the weighted pipeline uses each stage's own rate and leaves out what canno
   assert.equal(run(rows, { stageRates: ["Discovery=0", "Proposal=0", "(no stage)=0"] }).weighted, 0);
 });
 
+test("a stage with the whole word closed, won or lost anywhere in it is closed, as in the Pipeline Coverage Calculator", (t) => {
+  const rows = "A,Proposal,100,,\nB,7 - Closed Won,500,,\nC,Deal Won,300,,\nD,Closed Lost,50,,\nE,Won - verbal,70,,\n";
+  const result = run(rows);
+  assert.equal(result.closedLeftOut, 4);
+  assert.equal(result.deals, 1);
+  assert.equal(result.open, 100);
+  assert.equal(result.weighted, 50);
+  assert.equal(result.shortfall, 950);
+  ["7 - Closed Won", "Deal Won", "Won - verbal", "6. LOST", "closed", "Closed/Lost", "won"].forEach((stage) => assert.equal(coverage.isClosed(stage, null), true, stage));
+  // A longer word that only holds one of the three is still open.
+  ["Proposal", "Wonder stage", "Disclosed", "Lostwood", "Enclosed", ""].forEach((stage) => assert.equal(coverage.isClosed(stage, null), false, stage));
+  // The caller's own list is matched whole, and replaces the rule.
+  assert.equal(coverage.isClosed("Deal Won", ["signed"]), false);
+  assert.equal(run(rows, { closedStages: ["Closed Lost"] }).deals, 4);
+  const outcome = call({ file: "numbered.csv", target: 1000, win_rate: 50, cycle_days: 10, as_of: "2027-03-01", period_end: "2027-03-31" }, tempRoot(t, { "numbered.csv": HEADER + rows }));
+  assert.equal(outcome.isError, false, outcome.text);
+  assert.equal(outcome.data.openDeals, 1);
+  assert.equal(outcome.data.closedLeftOut, 4);
+  assert.equal(outcome.data.openPipeline, 100);
+  assert.equal(outcome.data.weightedPipeline, 50);
+  assert.equal(outcome.data.expectedShortfall, 950);
+  assert.match(tools.find("pipeline_coverage").inputSchema.properties.closed_stages.description, /whole word closed, won or lost anywhere in it/);
+});
+
 test("closed deals are left out, and rows that cannot be read are counted and left out", () => {
   const rows = [
     "A,Closed Won,100,2027-03-10,",
@@ -165,10 +189,11 @@ test("closed deals are left out, and rows that cannot be read are counted and le
   ].join("\n");
   const result = run(rows + "\n");
   assert.equal(result.rows, 11);
-  assert.equal(result.closedLeftOut, 4);
+  // "Won back" holds the whole word won, so the default rule leaves it out too.
+  assert.equal(result.closedLeftOut, 5);
   assert.deepEqual(result.skipped, { amount: 2, closeDate: 2, created: 1 });
-  assert.equal(result.deals, 2);
-  assert.equal(result.open, 1350.5);
+  assert.equal(result.deals, 1);
+  assert.equal(result.open, 1250.5);
   // The caller's own closed stages replace the default rule.
   const own = run(rows + "\n", { closedStages: ["Won back", " PROPOSAL "] });
   assert.equal(own.closedLeftOut, 7);

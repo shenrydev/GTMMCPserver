@@ -898,7 +898,7 @@ The same arguments always give the same result. Nothing is looked up, and no rat
 | `period_end` | text | The last day of the period, as `YYYY-MM-DD`. Required. |
 | `average_deal` | number | The average size of a new deal. Default: none, and the new pipeline needed is given as an amount only. |
 | `stage_rates` | list of text | A win rate for a stage, each written as the stage, an equals sign and a percent, such as `"Proposal=25"`. Up to 30. Default: every stage uses `win_rate`. |
-| `closed_stages` | list of text | Stage names that mean a deal is closed. Default: any stage that starts with "Closed", or is "Won" or "Lost". |
+| `closed_stages` | list of text | Stage names that mean a deal is closed. Default: any stage with the whole word closed, won or lost anywhere in it, in any letter case, such as "7 - Closed Won", "Deal Won" or "Won - verbal". Give this list when one of your open stages has one of those words. |
 | `day_first` | true or false | Read `3/4/2026` as 3 April, not March 4. Default false. |
 | `limit` | whole number | Records to check to list by row. Default 10, at most 50. |
 | `amount_column`, `stage_column`, `close_date_column`, `created_column` | text | Name a column yourself. |
@@ -960,7 +960,7 @@ A deal cannot close in time when its close date is after the period ends, or whe
 
 The weighted pipeline is each deal's amount times the win rate of its stage, for the deals that can close in time. A stage with no rate of its own uses `win_rate`. The expected landing is closed won plus the weighted pipeline, and the expected shortfall is the target less the landing. New pipeline closes at the overall win rate, so the new pipeline needed is the shortfall divided by it. The last create date is the period end less the cycle.
 
-Closed deals are left out. A row whose amount or date cannot be read is counted and left out. A deal with no amount counts as 0 and is listed under records to check, with deals whose close date is before `as_of` and deals with no close date.
+Closed deals are left out and counted. A stage is closed when it has the whole word closed, won or lost anywhere in it, the same rule as the Pipeline Coverage Calculator, unless you give `closed_stages`. A row whose amount or date cannot be read is counted and left out. A deal with no amount counts as 0 and is listed under records to check, with deals whose close date is before `as_of` and deals with no close date.
 
 ### systems_scorecard
 
