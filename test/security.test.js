@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
-const LIB = ["common.js", "coverage.js", "csv.js", "cycle.js", "dedupe.js", "files.js", "forecast.js", "funnel.js", "health.js", "match.js", "pipeline.js", "protocol.js", "questions.js", "reverse.js", "routing.js", "score.js", "scorecard.js", "speed.js", "stdio.js", "tools.js", "utm.js", "validate.js"];
+const LIB = ["capacity-plan.js", "common.js", "coverage.js", "csv.js", "cycle.js", "dedupe.js", "files.js", "forecast.js", "funnel.js", "health.js", "ltv-model.js", "match.js", "pipeline.js", "protocol.js", "questions.js", "reverse.js", "routing.js", "score.js", "scorecard.js", "speed.js", "stdio.js", "tools.js", "utm.js", "validate.js"];
 const sources = ["bin/gtm-mcp.js"].concat(LIB.map((name) => "lib/" + name));
 const reversed = (words) => words.map((word) => word.split("").reverse().join(""));
 
@@ -33,7 +33,7 @@ function codeOnly(text) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-mcp-server");
-  assert.equal(pkg.version, "0.5.0");
+  assert.equal(pkg.version, "0.6.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.author, "Sean Henry");
@@ -82,9 +82,11 @@ test("only files.js loads the file system and path modules, and everything else 
     "lib/reverse.js": ["./common.js"],
     "lib/coverage.js": ["./common.js"],
     "lib/questions.js": [],
+    "lib/capacity-plan.js": [],
+    "lib/ltv-model.js": [],
     "lib/scorecard.js": ["./common.js", "./questions.js"],
     "lib/files.js": ["node:fs", "node:path", "./csv.js", "./common.js"],
-    "lib/tools.js": ["./common.js", "./validate.js", "./pipeline.js", "./speed.js", "./score.js", "./utm.js", "./dedupe.js", "./routing.js", "./forecast.js", "./health.js", "./funnel.js", "./cycle.js", "./reverse.js", "./coverage.js", "./scorecard.js", "./questions.js"],
+    "lib/tools.js": ["./common.js", "./validate.js", "./pipeline.js", "./speed.js", "./score.js", "./utm.js", "./dedupe.js", "./routing.js", "./forecast.js", "./health.js", "./funnel.js", "./cycle.js", "./reverse.js", "./coverage.js", "./scorecard.js", "./questions.js", "./capacity-plan.js", "./ltv-model.js"],
     "lib/protocol.js": ["./common.js", "./validate.js", "./tools.js"],
     "lib/stdio.js": ["./protocol.js"],
   };
@@ -212,6 +214,37 @@ test("the README names the protocol versions the code speaks, and the client con
   require("../lib/tools.js").definitions().forEach((tool) => assert.ok(readme.includes("### " + tool.name), tool.name));
 });
 
+// The worked examples the README shows for the two calculators.
+const CAPACITY_EXAMPLE = {
+  first_month: "2027-01",
+  months: 12,
+  target: 6800000,
+  quota: 900000,
+  attainment: 80,
+  ramp: [0, 25, 50, 75, 100],
+  non_selling: 8,
+  seasonality: [0.8, 0.9, 1.1, 0.9, 1, 1.2, 0.8, 0.7, 1.1, 1, 1.1, 1.4],
+  ramped_reps: 5,
+  ramping: [{ start: "2026-11", reps: 2 }, { start: "2026-12", reps: 1 }],
+  attrition: 15,
+  backfill_months: 2,
+  planned_hires: [{ start: "2027-02", reps: 1 }, { start: "2027-04", reps: 1 }],
+  earliest_hire: "2027-03",
+  limit: 4,
+};
+const LTV_EXAMPLE = {
+  spend: [{ name: "Paid media", amount: 180000 }, { name: "Sales team pay", amount: 240000 }, { name: "Marketing team pay", amount: 96000 }, { name: "Tools and software", amount: 24000 }, { name: "Brand and events", amount: 60000, in_cac: false }],
+  customers: 120,
+  revenue: 500,
+  margin: 80,
+  churn: 24,
+  churn_unit: "year",
+  expansion: 5,
+  discount: 10,
+  cap_months: 60,
+  limit: 14,
+};
+
 test("the sample output in the README is what the tools return for the samples", () => {
   const tools = require("../lib/tools.js");
   const sampleRoot = require("../lib/files.js").openRoot(path.join(root, "sample"));
@@ -236,6 +269,8 @@ test("the sample output in the README is what the tools return for the samples",
       { file: "open-deals.csv", target: 1000000, closed_won: 380000, win_rate: 25, cycle_days: 40, as_of: "2027-02-15", period_end: "2027-03-31", average_deal: 35000, stage_rates: ["Discovery=10", "Qualified=15", "Proposal=25", "Negotiation=45", "Contract sent=70"], limit: 3 },
     ],
     ["systems_scorecard", { answers: require("../lib/questions.js").EXAMPLE, limit: 3 }],
+    ["sales_capacity", CAPACITY_EXAMPLE],
+    ["cac_payback_ltv", LTV_EXAMPLE],
     ["preview_file", { file: "../package.json" }],
   ];
   calls.forEach(([name, args]) => {
