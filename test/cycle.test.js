@@ -123,6 +123,40 @@ test("won and lost are read from the result column, a stage column, or the value
   assert.equal(staged.won.median, 10);
 });
 
+test("with no won_values or lost_values, the whole word won or lost anywhere in the value decides", () => {
+  const read = (value) => cycle.outcomeOf(value, null, null);
+  ["7 - Closed Won", "Deal Won", "Won - verbal", "CLOSED_WON", "closed-won", "ClosedWon", "won", "Win"].forEach((value) => assert.equal(read(value), "won", value));
+  ["7 - Closed Lost", "Deal Lost", "closed_lost", "Loss", "Closed - Not Won", "not won", "No-Won", "Never won", "unwon"].forEach((value) => assert.equal(read(value), "lost", value));
+  ["Wonderful", "Lostwithiel", "Won or lost", "Negotiation", "Winning", "Win back", "", "won't say"].forEach((value) => assert.equal(read(value), null, value));
+  const rows = "A,2026-01-01,2026-01-11,7 - Closed Won,S\nB,2026-01-01,2026-01-21,Deal Won,S\nC,2026-01-01,2026-01-31,8 - Closed Lost,S\nD,2026-01-01,2026-01-05,Closed - Not Won,S\nE,2026-01-01,2026-01-05,3 - Proposal,S\n";
+  const result = run(rows);
+  assert.deepEqual(result.counts, { won: 2, lost: 2, other: 1 });
+  assert.equal(result.won.median, 15);
+  assert.equal(result.wonList, null);
+  assert.equal(result.lostList, null);
+  const made = cycle.report("deals.csv", table(rows), result, 20);
+  assert.match(made.lines.join("\n"), /\nWon means: any value with the word "won" in it, unless "not" or "no" comes before it, or the value "win"\nLost means: any value with the word "lost" in it, or the value "loss"\n/);
+  assert.equal(made.data.wonValues, null);
+  assert.equal(made.data.lostValues, null);
+});
+
+test("values the caller passes are matched exactly, and the side not passed keeps the word rule", () => {
+  const rows = "A,2026-01-01,2026-01-11,7 - Closed Won,S\nB,2026-01-01,2026-01-21,Signed,S\nC,2026-01-01,2026-01-31,8 - Closed Lost,S\nD,2026-01-01,2026-01-05,Deal Lost,S\n";
+  // Exact on both sides: the numbered stages are no longer read by their words.
+  assert.deepEqual(run(rows, { wonValues: ["Signed"], lostValues: ["Deal Lost"] }).counts, { won: 1, lost: 1, other: 2 });
+  // Only won is passed, so lost is still read by the word.
+  const half = run(rows, { wonValues: ["signed"] });
+  assert.deepEqual(half.counts, { won: 1, lost: 2, other: 1 });
+  assert.deepEqual(half.wonList, ["signed"]);
+  assert.equal(half.lostList, null);
+  assert.deepEqual(run(rows, { lostValues: ["Deal Lost"] }).counts, { won: 1, lost: 1, other: 2 });
+  const made = cycle.report("deals.csv", table(rows), half, 20);
+  assert.match(made.lines.join("\n"), /\nWon means: signed\nLost means: any value with the word "lost" in it, or the value "loss"\n/);
+  assert.deepEqual(made.data.wonValues, ["signed"]);
+  // A value given for one side that the word rule reads as the other is refused.
+  throwsUsage(() => run(rows, { lostValues: ["Deal Won"] }), /listed for both won and lost/);
+});
+
 test("the three columns are needed, and the segment is never guessed", () => {
   throwsUsage(() => cycle.analyse(csv.parse("Deal,Close Date,Result\nA,2026-01-01,Won\n"), {}), /Could not tell which column holds the created date\. The columns are: Deal, Close Date, Result\. Name it with created_column\./);
   throwsUsage(() => cycle.analyse(csv.parse("Deal,Created,Result\nA,2026-01-01,Won\n"), {}), /Could not tell which column holds the closed date.*Name it with closed_column\./);

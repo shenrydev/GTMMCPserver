@@ -802,8 +802,8 @@ An export shows where each record is today. A lost deal sits in a lost stage, an
 |---|---|---|
 | `file` | text | An export of opportunities with a created date, a close date and a result column. Required. |
 | `segment_column` | text | A column to break the numbers down by, such as `Segment` or `Owner`. Default: no breakdown. It is never guessed. |
-| `won_values` | list of text | Result values that mean won. Default: won, closed won, win. |
-| `lost_values` | list of text | Result values that mean lost. Default: lost, closed lost, loss. |
+| `won_values` | list of text | Result values that mean won, matched exactly. Default: any value with the whole word won anywhere in it, such as "7 - Closed Won" or "Deal Won", unless not or no comes before it, and the value win. |
+| `lost_values` | list of text | Result values that mean lost, matched exactly. Default: any value with the whole word lost anywhere in it, such as "8 - Closed Lost", a value that says not won, and the value loss. |
 | `day_first` | true or false | Read `3/4/2026` as 3 April, not March 4. Default false. |
 | `limit` | whole number | Segments to list. Default 20, at most 50. |
 | `created_column`, `closed_column`, `result_column` | text | Name a column yourself. A stage column works as the result when its closed stages say won or lost. |
@@ -816,6 +816,8 @@ An export shows where each record is today. A lost deal sits in a lost stage, an
 File: deal-history.csv
 Deals: 48 (20 won, 14 lost, 14 neither and not measured)
 Columns used: Created Date (created), Close Date (closed), Result (result), Segment (segment)
+Won means: any value with the word "won" in it, unless "not" or "no" comes before it, or the value "win"
+Lost means: any value with the word "lost" in it, or the value "loss"
 Days are whole calendar days from the created date to the close date. A group with few deals gives a rough number, so read the deal count beside it.
 
 Result        Deals measured  Median days  90th percentile  Shortest  Longest
@@ -834,7 +836,7 @@ Enterprise    5     124   182     2      90   123
 
 Days are whole calendar days from the created date to the close date. The median is the middle value. The 90th percentile is the nearest rank: the smallest number of days that at least 90% of the deals closed within.
 
-Only won and lost deals are measured. Result values are compared without regard to letter case or punctuation, so `Closed Won` and `closed-won` are one value. A deal with any other result is counted and not measured.
+Only won and lost deals are measured. With no `won_values` or `lost_values`, the words decide: a value with the whole word won or lost anywhere in it, in any letter case, so `7 - Closed Won`, `Deal Won` and `closed_won` are all won. `Not won` counts as lost, a value with both words is left out, and a value that is only `win` or `loss` counts too. The result says which rule was used, in the "Won means" and "Lost means" lines. Values you pass are matched exactly, without regard to letter case or punctuation, and a result you do not pass keeps the word rule. A deal with any other result is counted and not measured. The sales cycle script in GTM Agent Skills reads won and lost by the same rule, so both give the same numbers on the same file.
 
 A row whose close date is before its created date is counted, left out of every number and listed by row, up to 10 rows. That usually means a date was typed wrong or a record was back-dated. Rows with a missing date or a date that cannot be read are counted and left out too.
 
