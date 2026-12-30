@@ -4,12 +4,12 @@
 
 A read-only MCP server for go-to-market operations files.
 
-Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags, find duplicate records, audit lead routing against your rules, check the records behind a forecast, measure how clean each column of a file is, count how many deals reached each stage, measure how long deals took to close and work out pipeline coverage. Two more tools need no file: one works backwards from a revenue target to the volume each funnel stage needs, and one scores your answers to thirty questions about your go-to-market systems. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
+Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags, find duplicate records, audit lead routing against your rules, check the records behind a forecast, measure how clean each column of a file is, count how many deals reached each stage, measure how long deals took to close and work out pipeline coverage. Four more tools need no file: one works backwards from a revenue target to the volume each funnel stage needs, one scores your answers to thirty questions about your go-to-market systems, one works out sales capacity and the hires that close a gap to target, and one works out CAC, payback and lifetime value with every definition stated. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
 
 It is built to be safe to run next to customer data:
 
 - It reads files inside the one folder you name with `--root`, and nowhere else.
-- It writes nothing. Version 0.5.0 has no code that creates, changes or deletes a file.
+- It writes nothing. Version 0.6.0 has no code that creates, changes or deletes a file.
 - It has no network code. Nothing is sent anywhere.
 - It has no dependencies. What is in this repository is what runs.
 
@@ -21,7 +21,7 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 - Teams that want an assistant to work on that data without giving it a shell, a write path or a network path.
 - Anyone who wants to read a small MCP server from end to end. The protocol layer is written by hand in one file.
 
-## The sixteen tools
+## The eighteen tools
 
 | Tool | What it does |
 |---|---|
@@ -41,8 +41,10 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 | `reverse_funnel` | Works backwards from a revenue target to the count each funnel stage needs at your rates, and the last day each can be created. Reads no file. |
 | `pipeline_coverage` | Works out the gap to target, the coverage you have and the coverage your win rate calls for, the pipeline that cannot close in time, the weighted pipeline, the new deals needed and the last day to create one. |
 | `systems_scorecard` | Scores your answers to thirty questions in six areas, with a level, the gaps ranked and a 90 day plan. Reads no file. |
+| `sales_capacity` | Works out what a team is expected to book month by month from your quota, attainment, ramp, attrition and hiring plan, the gap to a target, the hires that close it and the latest month each can start. Reads no file. |
+| `cac_payback_ltv` | Works out CAC, payback and lifetime value from your own numbers, each definition stated: what is counted in CAC, payback on margin and on revenue, the break-even month, and lifetime value capped, uncapped and discounted. Reads no file. |
 
-The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` and `explain_match` use the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) and the [CRM Dedupe Auditor](https://github.com/shenrydev/crm-dedupe-auditor). `lib/match.js` is the same file in all three, byte for byte, and a test in each pins its hash. The logic is copied into `lib/`, so this server needs none of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health`, `funnel_conversion` and `sales_cycle` were written for this server. `reverse_funnel`, `pipeline_coverage` and `systems_scorecard` use the math of the Reverse Funnel Calculator and the Pipeline Coverage Calculator and the questions and scoring of the GTM Systems Scorecard, three browser tools in the same series, rewritten for this server. They give the same numbers on the same inputs.
+The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` and `explain_match` use the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) and the [CRM Dedupe Auditor](https://github.com/shenrydev/crm-dedupe-auditor). `lib/match.js` is the same file in all three, byte for byte, and a test in each pins its hash. The logic is copied into `lib/`, so this server needs none of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health`, `funnel_conversion` and `sales_cycle` were written for this server. `reverse_funnel`, `pipeline_coverage` and `systems_scorecard` use the math of the Reverse Funnel Calculator and the Pipeline Coverage Calculator and the questions and scoring of the GTM Systems Scorecard, three browser tools in the same series, rewritten for this server. They give the same numbers on the same inputs. `sales_capacity` and `cac_payback_ltv` use the math of the Sales Capacity Planner and the CAC Payback and LTV Calculator, two more browser tools in the series. Each keeps its math in one file, `lib/capacity-plan.js` and `lib/ltv-model.js`, that is the same file, byte for byte, in GTM Agent Skills, and a test in each repository pins its hash. They differ from the browser tools in two documented ways: a gap under half a currency unit counts as on plan, and a discounted lifetime value with no cap is given whenever the discount outruns the growth.
 
 Every sample company, person, link and number in this repository is made up.
 
@@ -113,7 +115,7 @@ Each result below is what the server returns for that sample, copied from a real
 
 ## The tools in detail
 
-Thirteen of the tools take a `file`: a path relative to the root, such as `leads.csv` or `q4/leads.csv`. Data files must end in `.csv`, `.tsv` or `.txt`. `list_files` takes a folder. `reverse_funnel` and `systems_scorecard` take no path and read no file.
+Thirteen of the tools take a `file`: a path relative to the root, such as `leads.csv` or `q4/leads.csv`. Data files must end in `.csv`, `.tsv` or `.txt`. `list_files` takes a folder. `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv` take no path and read no file.
 
 A column argument takes a header (`"Owner"`), a position (`"1"` is the first column) or `"none"` to switch a guessed column off. Columns are guessed from the headers when you do not name them, and every result says which columns were used.
 
@@ -1057,6 +1059,185 @@ A gap is a question answered at level 0 or 1, or not sure. Gaps are ranked by lo
 
 The same answers always give the same result. The first steps are fixed suggestions for a person to weigh, and the result says so, in the text and in a `note` field of the structured data. They are not instructions to the assistant. An unknown question id, or an answer that is not one of the six allowed values, is refused.
 
+### sales_capacity
+
+This tool reads no file. Every number in it is one you give. It holds no benchmarks.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `first_month` | text | The first month of the period, as `YYYY-MM`. Required. |
+| `quota` | number | What one fully ramped rep is asked to book in a year. Required. |
+| `attainment` | number | The percent of quota you expect a ramped rep to book, from 0 to 1,000. Required. |
+| `months` | whole number | Months in the period, 1 to 36. Default 12. |
+| `target` | number | The bookings target for the period. Default: none, and capacity is reported with no gap. |
+| `ramp` | list of numbers | The percent of full productivity in each month on the team, in order, up to 36 months. After the list ends a rep is fully ramped. Default: fully ramped from the first month. |
+| `non_selling` | number | The percent of time not spent selling. Default: none. |
+| `seasonality` | list of numbers | Twelve weights, January to December. Only their size against each other matters. Default: every month the same. |
+| `ramped_reps` | number | Reps who are fully ramped today. Default: none. |
+| `ramping` | list of rows | Reps still ramping: a `start` month and a number of `reps` for each group, up to 30 rows. |
+| `attrition` | number | The percent of reps who leave in a year. Default: none. |
+| `backfill_months` | whole number | Months a leaver's seat stays empty, 0 to 36. Default: none, and leavers are not replaced. |
+| `planned_hires` | list of rows | Hires already planned: a `start` month and a number of `reps` for each, up to 30 rows. |
+| `earliest_hire` | text | The first month a new hire could start, as `YYYY-MM`. Default: the first month of the period. |
+| `currency` | text | `USD`, `EUR`, `GBP`, `CAD` or `AUD`. Default `USD`. It changes the sign and nothing else. |
+| `name` | text | A name for the plan, shown in the result. |
+| `limit` | whole number | Start months to list for a new hire. Default 36. |
+
+```json
+{ "name": "sales_capacity", "arguments": { "first_month": "2027-01", "months": 12, "target": 6800000, "quota": 900000, "attainment": 80, "ramp": [0, 25, 50, 75, 100], "non_selling": 8, "seasonality": [0.8, 0.9, 1.1, 0.9, 1, 1.2, 0.8, 0.7, 1.1, 1, 1.1, 1.4], "ramped_reps": 5, "ramping": [{ "start": "2026-11", "reps": 2 }, { "start": "2026-12", "reps": 1 }], "attrition": 15, "backfill_months": 2, "planned_hires": [{ "start": "2027-02", "reps": 1 }, { "start": "2027-04", "reps": 1 }], "earliest_hire": "2027-03", "limit": 4 } }
+```
+
+```
+Answer: Short by $1,067,281. You need 3 more hires starting in Mar 2027 (2.64 before rounding up).
+Period: Jan 2027 to Dec 2027 (12 months)
+Bookings target: $6,800,000
+Expected bookings: $5,732,719
+Gap to target: $1,067,281
+One fully ramped rep, in an average month: $55,200 ($900,000 / 12 x 80% x (1 - 8%))
+Ramp: 0%, 25%, 50%, 75%, 100% by month on the team, then 100%
+Seasonality weights, January to December: 0.8, 0.9, 1.1, 0.9, 1, 1.2, 0.8, 0.7, 1.1, 1, 1.1, 1.4
+Attrition: 15% a year, so 1.25% of each group of reps leaves each month. A seat is empty for 2 months, then filled by a rep at the first ramp month.
+Reps on the team: 8 in the first month, 9.73 in the last
+Ramped-equivalent reps, average over the period: 8.59
+Reps expected to leave in the period: 1.52
+Backfills that start in the period: 1.1
+This is arithmetic on the numbers given. It is not a forecast, and it holds no benchmarks. Reps are counted in fractions, and only the hires needed are rounded up to whole people.
+
+Capacity by month
+Month     Reps on the team  Ramped-equivalent reps  Expected bookings  Cumulative bookings  Target left
+Jan 2027                 8                    6.25           $276,000             $276,000   $6,524,000
+Feb 2027               8.9                    6.91           $343,413             $619,413   $6,180,587
+Mar 2027              8.79                     7.8           $473,806           $1,093,219   $5,706,781
+Apr 2027              9.78                    8.19           $406,755           $1,499,974   $5,300,026
+May 2027              9.76                    8.59           $474,358           $1,974,332   $4,825,669
+Jun 2027              9.75                    9.01           $597,089           $2,571,420   $4,228,580
+Jul 2027              9.74                    9.21           $406,898           $2,978,319   $3,821,681
+Aug 2027              9.74                    9.44           $364,654           $3,342,973   $3,457,027
+Sep 2027              9.74                    9.42           $572,280           $3,915,253   $2,884,747
+Oct 2027              9.73                    9.42           $519,712           $4,434,965   $2,365,035
+Nov 2027              9.73                    9.41           $571,256           $5,006,221   $1,793,779
+Dec 2027              9.73                     9.4           $726,498           $5,732,719   $1,067,281
+
+What each group of reps books in the period, with the backfills of its own leavers
+Group                            Reps    Bookings
+Fully ramped today                  5  $3,162,594
+Still ramping, started Nov 2026     2  $1,196,348
+Still ramping, started Dec 2026     1    $560,069
+Planned hire, Feb 2027              1    $459,507
+Planned hire, Apr 2027              1    $354,202
+
+More hires needed: 3 (2.64 before rounding up)
+One new hire who starts in Mar 2027 adds $404,898 by the end of Dec 2027, after ramp, attrition and backfill. $1,067,281 / $404,898 = 2.64, rounded up to 3. A hire who starts after Nov 2027 adds nothing in this period.
+If every new hire starts in  One hire adds  Hires needed
+Mar 2027                          $404,898  3 (2.64 before rounding up)
+Apr 2027                          $354,202  4 (3.01 before rounding up)
+May 2027                          $306,019  4 (3.49 before rounding up)
+Jun 2027                          $256,555  5 (4.16 before rounding up)
+Capped: 6 more start months are not shown.
+Rounding up leaves some room, so not every hire has to start in Mar 2027. Working backwards from the end of the period, these are the latest start months that still close the gap with 3 hires:
+  Hires 1 to 2: Mar 2027
+  Hire 3: May 2027
+```
+
+A rep in the first month on the team works at the first percent in `ramp`, the next month at the second, and so on. Each month, the yearly attrition divided by 12 of a group leaves, counted on the size the group had when it joined the plan. Leavers work through the month. A seat stays empty for `backfill_months`, then a new rep starts at the first ramp month. Expected bookings for a month are the ramped-equivalent reps times quota / 12, times attainment, times the selling time, times that month's weight over the average weight.
+
+The hires needed are the gap divided by what one new hire adds by the end of the period, rounded up, with the exact figure beside it. The latest start months work backwards from the end of the period and leave no room to spare. A gap under half a currency unit counts as on plan, because it is rounding and not a gap.
+
+Money is shown and returned in whole units, and reps to two decimal places. The same arguments always give the same result. Nothing is looked up, and no rate is suggested.
+
+### cac_payback_ltv
+
+This tool reads no file. Every number in it is one you give. It holds no benchmarks and no targets, and it does not say what a good figure is.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `spend` | list of rows | Sales and marketing spend for the period, up to 20 lines: an `amount`, and if you like a `name` and `in_cac`. A line with `in_cac` false is left out of CAC and shown. Required. |
+| `customers` | number | New customers won in the same period. Required. |
+| `revenue` | number | The average revenue from one account. Required. |
+| `margin` | number | Gross margin in percent, from -100 to 100. Required. |
+| `churn` | number | The percent of customers who leave, from 0 to 100. This is logo churn. Required. |
+| `revenue_unit` | text | `month` or `year`. Default `month`. |
+| `churn_unit` | text | `month` or `year`. Default `month`. A yearly rate is converted by compounding, not by dividing by 12. |
+| `expansion` | number | The percent a staying account's revenue grows in a year. Default: none. |
+| `discount` | number | A yearly discount rate in percent. When given, the headline lifetime value is discounted. Default: none. |
+| `cap_months` | whole number | A cap on lifetime, 1 to 600 months. Default: none. |
+| `currency` | text | `USD`, `EUR`, `GBP`, `CAD` or `AUD`. Default `USD`. It changes the sign and nothing else. |
+| `name` | text | A name for this set of numbers, shown in the result. |
+| `limit` | whole number | Months of the curve to list. Default 24. |
+
+```json
+{ "name": "cac_payback_ltv", "arguments": { "spend": [{ "name": "Paid media", "amount": 180000 }, { "name": "Sales team pay", "amount": 240000 }, { "name": "Marketing team pay", "amount": 96000 }, { "name": "Tools and software", "amount": 24000 }, { "name": "Brand and events", "amount": 60000, "in_cac": false }], "customers": 120, "revenue": 500, "margin": 80, "churn": 24, "churn_unit": "year", "expansion": 5, "discount": 10, "cap_months": 60, "limit": 14 } }
+```
+
+```
+Answer: CAC $4,500. Paid back in 11.3 months on gross margin. Lifetime value $12,111, 2.7x CAC.
+CAC: $4,500 ($540,000 / 120 customers)
+Spend counted in CAC: 4 of 5 lines, $540,000 of $600,000. Left out: Brand and events ($60,000). With every line counted, CAC would be $5,000.
+Revenue from one account: $500 a month. Gross margin: 80%. Margin from one account each month: $400.
+Churn: 24% a year, which is 2.26% a month, converted by compounding.
+Expansion: 5% a year, which is 0.41% a month.
+Discount rate: 10% a year, which is 0.8% a month.
+Cap on lifetime: 60 months.
+Expected lifetime: 33 months inside the cap (44.2 months with no cap)
+This is arithmetic on the numbers given. It holds no benchmarks and no targets, and it does not say what a good figure is. Churn here is logo churn, the share of customers who leave, and lifetime value is counted on gross margin, not on revenue.
+
+Spend lines
+Line                  Amount  In CAC
+Paid media          $180,000  Counted
+Sales team pay      $240,000  Counted
+Marketing team pay   $96,000  Counted
+Tools and software   $24,000  Counted
+Brand and events     $60,000  Left out
+
+Payback, three ways
+Measure                        Value        How it is counted
+Gross margin payback           11.3 months  CAC / (revenue from one account each month x gross margin). It ignores churn.
+Simple revenue payback         9 months     CAC / revenue from one account each month. It ignores margin, so it is never the longer one.
+Break-even month on the curve  Month 13     The first month where one customer's added up margin reaches CAC, with churn and expansion counted.
+
+Lifetime value, each way
+Variant                                               LTV  LTV to CAC  Headline
+Not capped, not discounted                        $21,473        4.8x
+Capped at 60 months                               $14,524        3.2x
+Capped at 60 months and discounted at 10% a year  $12,111        2.7x  Yes
+
+The curve: the margin one customer has brought in by the end of each month, with churn and expansion counted and no discount
+Month  Margin in the month  Added up  CAC earned back
+    1                 $400      $400  No
+    2              $392.55   $792.55  No
+    3              $385.24    $1,178  No
+    4              $378.06    $1,556  No
+    5              $371.02    $1,927  No
+    6              $364.11    $2,291  No
+    7              $357.32    $2,648  No
+    8              $350.67    $2,999  No
+    9              $344.13    $3,343  No
+   10              $337.72    $3,681  No
+   11              $331.43    $4,012  No
+   12              $325.26    $4,338  No
+   13              $319.20    $4,657  Yes
+   14              $313.25    $4,970  Yes
+Capped: 46 more months are not shown.
+
+The arithmetic
+  CAC = $540,000 / 120 customers = $4,500
+  Margin from one account each month = $500 x 80% = $400
+  Gross margin payback = $4,500 / $400 = 11.3 months
+  Simple revenue payback = $4,500 / $500 = 9 months
+  Monthly churn = 1 - (1 - 24%)^(1/12) = 2.26%. Dividing by 12 would give 2%, which is not the same thing.
+  Expected lifetime with no cap = 1 / 2.26% = 44.2 months
+  Expected lifetime inside the cap = the share of customers still there in each of the first 60 months, added up = 33 months
+  Monthly expansion = (1 + 5%)^(1/12) - 1 = 0.41%
+  Monthly discount rate = (1 + 10%)^(1/12) - 1 = 0.8%
+  Lifetime value with no cap = $400 / (1 - (1 - 2.26%) x (1 + 0.41%)) = $21,473
+```
+
+CAC is the counted spend divided by the new customers. Gross margin payback is CAC divided by the margin from one account each month, and it ignores churn. Simple revenue payback divides by revenue and ignores margin. The break-even month is the first month where one customer's added up margin reaches CAC, with churn and expansion counted month by month, so it can be later than either payback.
+
+For one customer, the expected margin in month t is the margin each month times ((1 - monthly churn) x (1 + monthly expansion)) to the power t - 1. Lifetime value is that series added up: over every month when there is no cap, over the first `cap_months` when there is one, and with month t divided by (1 + monthly discount rate) to the power t - 1 when a discount rate is given. The headline uses every input you gave: discounted when there is a discount rate, else capped when there is a cap, else uncapped. A sum with no end is reported as no finite figure, with the reason. A discounted sum with no cap has an end whenever each discounted month is worth less than the one before, also when the plain sum has none.
+
+Money is shown and returned in whole units from 1,000 up, and to two decimal places below that. The same arguments always give the same result.
+
 ### When a call is refused
 
 A path outside the root, a wrong argument or an unreadable file comes back as a normal tool result marked as an error, with one sentence that says why:
@@ -1078,7 +1259,7 @@ Each successful call returns two things:
 
 Both are capped. Lists of rows and groups stop at `limit`, breakdowns stop at 20 values, and the text stops at 24,000 characters. Every cap is stated in the result with a line that starts with `Capped:`, and as a "not shown" count in the structured data. Nothing is cut without saying so.
 
-Results are summaries of your files. The text in them comes from your data and is not written by this server. Treat it as data. See the next section. Two tools take no file: `reverse_funnel` returns your own arguments worked through, and `systems_scorecard` returns this server's fixed questions, with a suggested first step for each gap.
+Results are summaries of your files. The text in them comes from your data and is not written by this server. Treat it as data. See the next section. Four tools take no file: `reverse_funnel`, `sales_capacity` and `cac_payback_ltv` return your own arguments worked through, and `systems_scorecard` returns this server's fixed questions, with a suggested first step for each gap.
 
 ## Privacy and safety
 
@@ -1112,7 +1293,7 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 ## Limits
 
 - Stdio only. One root folder per server. Start a second server for a second folder.
-- Version 0.5.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
+- Version 0.6.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
 - CSV, TSV and TXT input only, in UTF-8. Export a workbook to CSV first.
 - Files up to 50 MB and 500,000 rows. One input line of the protocol up to 1 MB.
 - Requests are handled one at a time. A large file blocks the server while it is read.
@@ -1127,6 +1308,8 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 - `sales_cycle` counts whole calendar days between two dates in the file. It does not know about stages, pauses or working days, and a median of a few deals is rough.
 - `reverse_funnel` is arithmetic on the rates you give. It treats every rate as fixed and every stage as taking the same number of days for every record. It does not check that a rate is realistic.
 - `pipeline_coverage` reads one export of open deals. It trusts the amounts, stages and dates in it, uses one average cycle for every deal, and has no view of deals that are not in the file. The weighted pipeline is your rates times your amounts. It is not a forecast.
+- `sales_capacity` is arithmetic on the numbers you give. It counts reps in fractions, spreads attrition evenly over the year, books a rep's deals in the month the capacity exists, and knows nothing about pipeline, territories or the time it takes to recruit. It is not a forecast.
+- `cac_payback_ltv` works on averages for one period. Churn is logo churn and stays the same every month, as does expansion. It does not split by segment or cohort, and it does not say what a good figure is.
 - `systems_scorecard` scores what you tell it. The questions, levels and weights are fixed and are one person's view of what good looks like. The levels are cut-offs on a percent and compare you with no other company.
 - `data_health` checks the shape of emails and phone numbers. It does not check that an address or a number exists. It counts distinct values exactly up to 2,000,000 values across a file, and says so when a count is a floor.
 - The server does not check that the data in a file is true.
@@ -1181,6 +1364,10 @@ This is one of a series of open source tools. Each one is free, has no signup, a
 | [ICP Account Scorer](https://seankhenry.com/tools/icp-account-scorer) | Scores every account in a CSV from 0 to 100 against your ideal customer profile, with a tier and the reasons. Runs in the browser. | [Source](https://github.com/shenrydev/ICP-account-scorer) |
 | [Reverse Funnel Calculator](https://seankhenry.com/tools/reverse-funnel-calculator) | Works backwards from a revenue target to the deals, meetings and leads it takes, and the date each must exist by. Runs in the browser. | [Source](https://github.com/shenrydev/reverse-funnel-calculator) |
 | [Pipeline Coverage Calculator](https://seankhenry.com/tools/pipeline-coverage-calculator) | Whether you have enough pipeline to hit the number, and how much more you need if not. Runs in the browser. | [Source](https://github.com/shenrydev/pipeline-coverage-calculator) |
+| [Account Research Brief](https://seankhenry.com/tools/account-research-brief) | Paste what you already have about one account and get a one-page brief with fixed sections, every signal quoted from your own text. Runs in the browser. | [Source](https://github.com/shenrydev/account-research-brief) |
+| [Call Transcript to CRM Notes](https://seankhenry.com/tools/call-transcript-to-crm-notes) | Paste one sales call transcript and get CRM-ready notes with fixed sections, every next step quoted from the transcript. Runs in the browser. | [Source](https://github.com/shenrydev/call-transcript-to-crm-notes) |
+| [Sales Capacity Planner](https://seankhenry.com/tools/sales-capacity-planner) | How many reps you need, hired by when, to hit the number, from your own quota, ramp, attrition and hiring plan. Runs in the browser. | [Source](https://github.com/shenrydev/sales-capacity-planner) |
+| [CAC Payback and LTV Calculator](https://seankhenry.com/tools/cac-payback-ltv-calculator) | What a customer costs to win, how long it takes to earn that back, and what a customer is worth, with the definition used shown. Runs in the browser. | [Source](https://github.com/shenrydev/cac-payback-ltv-calculator) |
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 

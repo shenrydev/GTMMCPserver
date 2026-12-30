@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.6.0
+
+Two new read-only tools, and fixes from a code review. The server now has eighteen tools.
+
+- `sales_capacity` works out what a sales team is expected to book in a period from your own quota, attainment, ramp, non-selling time, seasonality, attrition and planned hires. It returns capacity month by month, the gap to a target, how many more hires close it, rounded up with the exact figure, and the latest month each can start. It reads no file and holds no benchmarks.
+- `cac_payback_ltv` works out customer acquisition cost, payback and lifetime value from your own spend, new customers, revenue from one account, gross margin and churn, with every definition stated: which spend lines are counted, gross margin payback beside simple revenue payback, the break-even month on the curve, expected lifetime, lifetime value capped, uncapped and discounted with the headline marked, and LTV to CAC. A yearly rate is converted by compounding. It reads no file and holds no benchmarks or targets.
+
+The two use the math of the Sales Capacity Planner and the CAC Payback and LTV Calculator. Each keeps its math in one file, `lib/capacity-plan.js` and `lib/ltv-model.js`, which is the same file, byte for byte, in GTM Agent Skills. A test in each repository pins the hash of both files and the same worked examples. They differ from the browser tools in two ways, on purpose:
+
+- A gap to target under half a currency unit counts as on plan. It is rounding, not a gap, and no hire is asked for.
+- A discounted lifetime value with no cap is given whenever each discounted month is worth less than the one before, also when expansion is as large as churn and the plain sum has no end.
+
+Results that change in this version. Check any saved numbers against a new run:
+
+- `pipeline_hygiene` and `check_forecast` now treat a stage as closed when it has the whole word closed, won or lost anywhere in it, in any letter case. Before, the stage had to start with one of those words. So a numbered or prefixed stage name, such as "7 - Closed Won", "Stage 6: Lost" or "Deal Won", is now closed and left out of the open deals, where it used to be counted as open. `pipeline_coverage` already worked this way, so the three tools now agree. Give `closed_stages` when an open stage has one of those words in its name.
+- `sales_cycle` now reads won and lost from whole words. Before, only the exact values won, closed won and win counted as won, and lost, closed lost and loss as lost. Now any value with the whole word "won" or "lost" in it counts, such as "7 - Closed Won", and "not won" or "no won" counts as lost. A value with both words is left out. So a file with numbered or prefixed stage names now has its closed deals measured, where they used to be counted as neither. With `won_values` or `lost_values`, that side is matched exactly as before. The result states the rule in two new lines, `Won means` and `Lost means`.
+- `sales_cycle` guesses its result column from the same list as GTM Agent Skills: an outcome or result column first, then a stage column, then a status column. `funnel_conversion` reads more header names for the stage and for the furthest stage a lost record reached, such as "Lost At Stage" and "Stage Before Lost". The same export now gives the same columns in both.
+- A file with the same header more than once: the first keeps its name and each repeat gets a number that no other header in the file has. "A, A, A (2)" used to come out as two columns called "A (2)". It is now "A, A (3), A (2)".
+
+Also in this version:
+
+- `max_shared` in `find_duplicates` and `explain_match` now has a maximum of 2,000. A larger number made the engine compare more pairs than fit in memory, and the call ended in an unexpected error. If a call still asks for too much, it now comes back with a plain message that says to lower `max_shared` or use `ignore_values`. `lib/match.js` is unchanged.
+- `lib/validate.js` is unchanged. The two new tools take a list of rows, each row an object with at most three known keys, and an unknown key in a row is refused.
+- The README list of other tools in the series is up to date.
+- The server still writes nothing, has no network code and has no dependencies.
+
 ## 0.5.0
 
 Three new read-only tools. The server now has sixteen.
