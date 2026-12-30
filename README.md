@@ -435,7 +435,7 @@ Links are read as text. The server has no code that could open one.
 | `limit` | whole number | Groups to list. Default 10, at most 50. |
 | `close_names` | true or false | Also link names that are spelled almost the same. Default false. |
 | `email_domains` | true or false | Also link records whose emails share a company domain. Default false. |
-| `max_shared` | whole number | A value on more records than this is too common to mean a duplicate. Default 25. |
+| `max_shared` | whole number | A value on more records than this is too common to mean a duplicate. Default 25, at most 2,000. The engine compares every pair of records that share a value, so a higher number could not be held in memory. |
 | `ignore_values` | list of text | Values that must never link records, such as a switchboard number or a shared mailbox. At most 100 values of at most 200 characters each. |
 | `name_column`, `website_column`, `email_column`, `phone_column`, `first_name_column`, `last_name_column`, `company_column`, `address_column`, `city_column`, `postal_column` | text | Name a column yourself. |
 
