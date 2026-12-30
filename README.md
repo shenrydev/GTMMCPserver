@@ -183,7 +183,7 @@ At most 30 columns are shown, and each cell is cut at 60 characters.
 | `today` | text | The date to measure from, as `YYYY-MM-DD`. Default: this machine's date. |
 | `stale_days` | whole number | Days without activity before a deal is stale. Default 30. |
 | `stage_days` | whole number | Days in one stage before a deal is stuck. Default 60. |
-| `closed_stages` | list of text | Stage names that mean a deal is closed. Default: any stage that starts with "Closed", or is "Won" or "Lost". |
+| `closed_stages` | list of text | Stage names that mean a deal is closed. Default: any stage with the whole word closed, won or lost anywhere in it, in any letter case, such as "7 - Closed Won" or "Deal Won". Give this list when an open stage has one of those words. |
 | `day_first` | true or false | Read 3/4/2026 as 3 April, not March 4. Default false. |
 | `limit` | whole number | Worst rows to list. Default 10, at most 50. |
 | `name_column`, `stage_column`, `amount_column`, `close_date_column`, `last_activity_column`, `next_step_column`, `owner_column`, `stage_date_column` | text | Name a column yourself. |
@@ -197,7 +197,7 @@ File: opportunities.csv
 Deals: 18 (15 open, 3 closed)
 Today: 2026-12-15
 Columns used: Opportunity Name (name), Stage (stage), Amount (amount), Close Date (close date), Last Activity (last activity), Next Step (next step), Owner (owner), Stage Changed (stage date)
-Closed stages: any stage that starts with "Closed", or is "Won" or "Lost"
+Closed stages: any stage with the whole word "closed", "won" or "lost" in it, such as "7 - Closed Won"
 
 Open deals with a problem: 8 of 15 (53.3%)
 Amount on those deals: 142,500 of 317,750.5 open
@@ -585,7 +585,7 @@ The tool checks leads against the rules as written. It does not judge the rules,
 | `stages` | list of text | Your open stages in order, earliest first. The first half counts as early for a commit deal. |
 | `commit_from` | text | With `stages`: the earliest stage that supports commit. |
 | `commit_probability` | whole number | Without `stages`, when the file has a probability column: a stage whose median probability is under this is early. Default 50. |
-| `closed_stages` | list of text | Stage names that mean closed. Default: starts with "Closed", or is "Won" or "Lost". |
+| `closed_stages` | list of text | Stage names that mean closed. Default: any stage with the whole word closed, won or lost anywhere in it, in any letter case, such as "7 - Closed Won" or "Deal Won". Give this list when an open stage has one of those words. |
 | `commit_values` | list of text | Category values that mean commit. Default: commit, committed, commitment. |
 | `best_case_values` | list of text | Category values that mean best case. Default: best case, bestcase, best, upside. |
 | `day_first` | true or false | Read `3/4/2026` as 3 April, not March 4. Default false. |
@@ -604,7 +604,7 @@ Deals: 22 (20 open, 2 closed)
 Today: 2026-12-15
 Period ends: 2026-12-31
 Columns used: Forecast Category (forecast category), Opportunity Name (name), Stage (stage), Amount (amount), Close Date (close date), Last Activity (last activity), Next Step (next step), Owner (owner), Probability (probability)
-Closed stages: any stage that starts with "Closed", or is "Won" or "Lost"
+Closed stages: any stage with the whole word "closed", "won" or "lost" in it, such as "7 - Closed Won"
 Early stages for a commit deal: Qualification, Discovery (stages whose median probability is under 50)
 This checks record keeping only. It does not predict which deals will close.
 

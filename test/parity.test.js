@@ -9,6 +9,8 @@ const csv = require("../lib/csv.js");
 const funnel = require("../lib/funnel.js");
 const cycle = require("../lib/cycle.js");
 const coverage = require("../lib/coverage.js");
+const pipeline = require("../lib/pipeline.js");
+const forecast = require("../lib/forecast.js");
 
 const namesOf = (columns, key) => columns.find((column) => column.key === key).names;
 
@@ -103,4 +105,29 @@ test("pipeline coverage guesses its columns from the shared lists", () => {
     assert.equal(table.headers[result.columns.amount], amount);
     assert.equal(table.headers[result.columns.created], created);
   });
+});
+
+// A stage with the whole word closed, won or lost anywhere in it is closed.
+const CLOSED = ["Closed Won", "7 - Closed Won", "8 - Closed Lost", "Deal Won", "Won - verbal", "6. LOST", "closed", "Closed/Lost", " closed - lost ", "won", "Lost"];
+const OPEN = ["Proposal", "3 - Negotiation", "Closing soon", "Closedown review", "Wonder stage", "Disclosed", "Lostwood", "Enclosed", "closed_won", ""];
+
+test("pipeline_hygiene, check_forecast and pipeline_coverage read a closed stage by the same whole word rule", () => {
+  [pipeline, forecast, coverage].forEach((check, index) => {
+    CLOSED.forEach((stage) => assert.equal(check.isClosed(stage, null), true, `${index}: ${stage}`));
+    OPEN.forEach((stage) => assert.equal(check.isClosed(stage, null), false, `${index}: ${stage}`));
+    // A list from the caller replaces the rule.
+    assert.equal(check.isClosed("7 - Closed Won", ["signed"]), false);
+    assert.equal(check.isClosed("Signed", ["signed"]), true);
+  });
+});
+
+// Six deals with numbered stage names: three closed and three open. Both
+// repositories pin the same counts for it.
+const NUMBERED = "Deal,Stage,Amount,Close Date,Last Activity,Next Step,Owner,Forecast Category\nA,7 - Closed Won,100,2026-11-01,2026-11-01,x,Ann,Commit\nB,8 - Closed Lost,100,2026-11-01,2026-11-01,x,Ann,Commit\nC,3 - Proposal,100,2027-01-10,2026-12-10,x,Ann,Commit\nD,4 - Negotiation,100,2027-01-10,2026-12-10,x,Ann,Best Case\nE,2 - Discovery,100,2027-01-10,2026-12-10,x,Ann,Pipeline\nF,Deal Won,100,2026-11-01,2026-11-01,x,Ann,Commit\n";
+
+test("numbered stage names: pipeline_hygiene and check_forecast leave the closed deals out", () => {
+  const hygiene = pipeline.analyse(csv.parse(NUMBERED), { today: "2026-12-15" });
+  assert.deepEqual([hygiene.deals, hygiene.open, hygiene.closed], [6, 3, 3]);
+  const checked = forecast.analyse(csv.parse(NUMBERED), { today: "2026-12-15" });
+  assert.deepEqual([checked.deals, checked.open, checked.closed], [6, 3, 3]);
 });
