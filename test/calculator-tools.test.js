@@ -171,3 +171,10 @@ test("names given to the calculators come back as one clean line", () => {
   fails("sales_capacity", Object.assign({ name: "x\u0000y" }, PLAN), /name cannot contain a NUL character/);
   fails("cac_payback_ltv", Object.assign({}, NUMBERS, { name: 7 }), /name must be text/);
 });
+
+test("the server's opening instructions count the tools that read no file", () => {
+  const noFile = tools.definitions().filter((tool) => / It reads no file\. /.test(tool.description)).map((tool) => tool.name);
+  assert.deepEqual(noFile, ["reverse_funnel", "systems_scorecard", "sales_capacity", "cac_payback_ltv"]);
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "lib", "protocol.js"), "utf8");
+  assert.match(source, /and four tools that read no file\. /);
+});
