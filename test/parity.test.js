@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const csv = require("../lib/csv.js");
 const funnel = require("../lib/funnel.js");
 const cycle = require("../lib/cycle.js");
+const coverage = require("../lib/coverage.js");
 
 const namesOf = (columns, key) => columns.find((column) => column.key === key).names;
 
@@ -89,4 +90,17 @@ test("sales cycle reads won and lost by the shared word rule, and gives the shar
   assert.deepEqual([result.won.deals, result.won.median, result.won.p90], [4, 15, 40]);
   assert.deepEqual([result.lost.deals, result.lost.median, result.lost.p90], [3, 30, 60]);
   assert.deepEqual([result.both.deals, result.both.median, result.both.p90], [7, 20, 60]);
+});
+
+test("pipeline coverage guesses its columns from the shared lists", () => {
+  assert.deepEqual(namesOf(coverage.COLUMNS, "amount"), ["amount", "deal amount", "opportunity amount", "deal value", "value", "deal size", "acv", "arr", "tcv"]);
+  assert.deepEqual(namesOf(coverage.COLUMNS, "stage"), ["stage", "stage name", "deal stage", "opportunity stage", "sales stage", "pipeline stage"]);
+  assert.deepEqual(namesOf(coverage.COLUMNS, "closeDate"), ["close date", "expected close date", "closing date", "expected close"]);
+  assert.deepEqual(namesOf(coverage.COLUMNS, "created"), ["created date", "created", "created at", "create date", "date created", "created on", "open date", "opened"]);
+  [["TCV", "Opened"], ["Deal Size", "Opened"]].forEach(([amount, created]) => {
+    const table = csv.parse(`Deal,Stage,${amount},Close Date,${created}\nA,Proposal,40000,2027-03-20,2027-01-05\nB,Discovery,60000,2027-03-25,2027-01-20\n`);
+    const result = coverage.analyse(table, { target: 200000, winRate: 25, cycleDays: 40, asOf: "2027-02-15", periodEnd: "2027-03-31" });
+    assert.equal(table.headers[result.columns.amount], amount);
+    assert.equal(table.headers[result.columns.created], created);
+  });
 });
