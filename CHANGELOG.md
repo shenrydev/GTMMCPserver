@@ -2,7 +2,7 @@
 
 ## 0.7.0
 
-Four new read-only tools. The server now has twenty-two tools. No existing tool, argument, result or error changed.
+Four new read-only tools. The server now has twenty-two tools. No existing tool, argument, result or error changed, except for the fixes listed under Fixed.
 
 - `sales_commission` works out what each rep is paid under a commission plan: tiers as multipliers of a base rate, paid marginally or retroactively, a threshold that works as a cliff, a cap as an amount or as a percent of target commission, a recoverable or non-recoverable draw, a balance brought forward, split credit, and clawbacks as deals with a negative amount. The plan is given as arguments. The deals come from a file under the root or from a list of at most 100 rows, one or the other. Every amount is held in whole cents, with one rounding rule, and the arithmetic of every band is shown. `tiers_pay` is never assumed: a plan with more than one tier is refused without it.
 - `compare_exports` compares two exports of the same records by a record ID column: the records added, removed and changed, the cells that changed for each record as they were and as they are, how many records changed in each column, and the rows left out because they have no ID or repeat one. The newer export is `file` and the older one is `before`. Output is capped by `limit` with counts, and it prints the "Columns used" line like the other tools.
@@ -19,6 +19,24 @@ Also in this version:
 - `speed.js`, `score.js` and `utm.js` now export the header names they already used, so `suggest_mapping` reads the same lists and cannot drift from them. Nothing else in them changed. `lib/match.js` is unchanged.
 - Four sample files: `commission-deals.csv`, `export-before.csv`, `export-after.csv` and `renewals.csv`. `list_files` on the sample folder now lists 14 data files.
 - Security: the guard tests cover the four new files in `lib`, each with the files it may load. The three shared files load nothing. One guard test was widened by name: the check that a row in a list argument has exactly three known keys now also names the three lists of `sales_commission`, with 2 keys in a tier, 6 for a rep and 5 for a deal row, and still fails on any other list or key.
+
+### Fixed
+
+Fixes from a code review of this version. Some change what a result holds.
+
+- Row numbers are the rows of the file. Blank rows were dropped before rows were numbered, so "row N" was not row N of a file with blank rows. Every row number in a result is now the row a spreadsheet program shows, blank rows counted, in every tool. `explain_match` takes its `row` the same way and says so when the row is a blank one. A file with no blank rows gives the same numbers as before.
+- Hidden characters. Zero width characters (U+200B to U+200D), the invisible operators U+2060 to U+2064, the soft hyphen and the tag characters U+E0000 to U+E007F are now taken out of everything that goes into a result, in the text and in the structured content, and a reply is written with them escaped.
+- `sales_commission`, below the threshold with bookings below zero. The rule is unchanged and is the Sales Commission Calculator's: commission is zero whatever the bookings are, including below zero, and nothing is carried forward. The result printed "-$500 not paid" and a band row of +$500 for such a rep. It now says there is nothing to pay and nothing carried forward, and the Clawbacks line states the rule when the plan has a threshold. No figure changed.
+- `sales_commission`, thousands written with a dot. Zeros at the end of an amount in a file were dropped before the decimal places were counted, so `1.200` was read as 1.20 and `45.000` as 45 while `1.234` was left out. The places are now counted as written: an amount with more than two digits after the decimal point is left out and named. The same holds for a split percent.
+- `sales_commission`, a result too large to hold exactly. A plan and deals whose commission or payout would pass 90,071,992,547,409.91 are refused with a plain message. Before, the structured content could carry a rounded figure such as 9.9999999999999e+25 while the text was exact.
+- `sales_commission`, the first tier. `from` was required on every tier, while the script in GTM Agent Skills lets the first tier leave it out. The tool now takes the same plan: the first tier starts at 0 and its `from` may be left out.
+- `sales_commission`, the date and the deal name. They are accepted and checked but not used in the result. The argument descriptions and the "Dates not kept" line said a date was shown.
+- `compare_exports`, an ID header that is all digits. With both files headed `7,name` and `id_column` 1, the older export's ID column was looked up as position 7 and not found. The newer export's ID header is now matched in the older export as text. A position is only for a value the caller gives.
+- `compare_exports`, two sides shown the same. A change past character 40, or a tab against a space, gave the same text on both sides. The line now says where the two first differ, with a short piece of each side, or that they differ only in spacing or in characters that do not show. The structured content carries the same in a `difference` key on such a cell.
+- `compare_exports`, a column named like the other file's ID column. When the two ID headers differ, a column in one file with the header of the other file's ID column was neither compared nor listed. It is now listed as not compared, with the reason, and the structured content has it under `notComparedBecauseOfAnIdHeader`.
+- `renewals`, amounts with more than two decimal places. They were rounded without a word, and unevenly: 1.005 to 1.00 and 2.675 to 2.68. Cents are now read from the text, and such an amount counts as one that could not be read.
+- Documents. "What a result holds" said every cap is a line that starts with `Capped:`. Short lists inside one line end with ", and N more", and it now says so. The sentence about "the four analysis tools" now names them.
+- The five shared files changed, and the hashes pinned in `shared-logic.test.js` and `calculators.test.js` moved with them. They are still the same files, byte for byte, in GTM Agent Skills. `lib/match.js` is unchanged.
 
 ## 0.6.0
 
