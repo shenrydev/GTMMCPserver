@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
-const LIB = ["capacity-plan.js", "common.js", "coverage.js", "csv.js", "cycle.js", "dedupe.js", "files.js", "forecast.js", "funnel.js", "health.js", "ltv-model.js", "match.js", "pipeline.js", "protocol.js", "questions.js", "reverse.js", "routing.js", "score.js", "scorecard.js", "speed.js", "stdio.js", "tools.js", "utm.js", "validate.js"];
+const LIB = ["capacity-plan.js", "commission-plan.js", "common.js", "coverage.js", "csv.js", "cycle.js", "dedupe.js", "export-diff.js", "files.js", "forecast.js", "funnel.js", "health.js", "ltv-model.js", "mapping.js", "match.js", "pipeline.js", "protocol.js", "questions.js", "renewal-calendar.js", "reverse.js", "routing.js", "score.js", "scorecard.js", "speed.js", "stdio.js", "tools.js", "utm.js", "validate.js"];
 const sources = ["bin/gtm-mcp.js"].concat(LIB.map((name) => "lib/" + name));
 const reversed = (words) => words.map((word) => word.split("").reverse().join(""));
 
@@ -33,7 +33,7 @@ function codeOnly(text) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-mcp-server");
-  assert.equal(pkg.version, "0.6.0");
+  assert.equal(pkg.version, "0.7.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.author, "Sean Henry");
@@ -84,9 +84,13 @@ test("only files.js loads the file system and path modules, and everything else 
     "lib/questions.js": [],
     "lib/capacity-plan.js": [],
     "lib/ltv-model.js": [],
+    "lib/commission-plan.js": [],
+    "lib/export-diff.js": [],
+    "lib/renewal-calendar.js": [],
+    "lib/mapping.js": ["./common.js", "./pipeline.js", "./speed.js", "./score.js", "./utm.js", "./dedupe.js", "./routing.js", "./forecast.js", "./funnel.js", "./cycle.js", "./coverage.js", "./commission-plan.js", "./export-diff.js", "./renewal-calendar.js"],
     "lib/scorecard.js": ["./common.js", "./questions.js"],
     "lib/files.js": ["node:fs", "node:path", "./csv.js", "./common.js"],
-    "lib/tools.js": ["./common.js", "./validate.js", "./pipeline.js", "./speed.js", "./score.js", "./utm.js", "./dedupe.js", "./routing.js", "./forecast.js", "./health.js", "./funnel.js", "./cycle.js", "./reverse.js", "./coverage.js", "./scorecard.js", "./questions.js", "./capacity-plan.js", "./ltv-model.js"],
+    "lib/tools.js": ["./common.js", "./validate.js", "./pipeline.js", "./speed.js", "./score.js", "./utm.js", "./dedupe.js", "./routing.js", "./forecast.js", "./health.js", "./funnel.js", "./cycle.js", "./reverse.js", "./coverage.js", "./scorecard.js", "./questions.js", "./capacity-plan.js", "./ltv-model.js", "./commission-plan.js", "./export-diff.js", "./renewal-calendar.js", "./mapping.js"],
     "lib/protocol.js": ["./common.js", "./validate.js", "./tools.js"],
     "lib/stdio.js": ["./protocol.js"],
   };
@@ -244,6 +248,7 @@ const LTV_EXAMPLE = {
   cap_months: 60,
   limit: 14,
 };
+const COMMISSION_EXAMPLE = {"file": "commission-deals.csv", "name": "Q3 2027, made up", "period": "quarter", "on_target_commission": 20000, "tiers_pay": "marginal", "tiers": [{"from": 0, "multiplier": 1}, {"from": 100, "multiplier": 1.5}, {"from": 150, "multiplier": 2}], "threshold": 40, "cap_percent": 200, "reps": [{"name": "Ana Okafor", "quota": 300000}, {"name": "Ben Castillo", "quota": 300000, "draw": 6000, "draw_type": "recoverable"}, {"name": "Chidi Larsen", "quota": 400000, "on_target_commission": 26000}, {"name": "Dana Whitfield", "quota": 250000, "draw": 5000, "draw_type": "recoverable", "balance": 3000}, {"name": "Eli Novak", "quota": 150000, "draw": 8000, "draw_type": "non-recoverable"}], "limit": 2};
 
 test("the sample output in the README is what the tools return for the samples", () => {
   const tools = require("../lib/tools.js");
@@ -271,6 +276,10 @@ test("the sample output in the README is what the tools return for the samples",
     ["systems_scorecard", { answers: require("../lib/questions.js").EXAMPLE, limit: 3 }],
     ["sales_capacity", CAPACITY_EXAMPLE],
     ["cac_payback_ltv", LTV_EXAMPLE],
+    ["sales_commission", COMMISSION_EXAMPLE],
+    ["compare_exports", { file: "export-after.csv", before: "export-before.csv", ignore_columns: ["Modified"], limit: 2 }],
+    ["renewals", { file: "renewals.csv", as_of: "2027-02-15", notice_days: 60, limit: 4 }],
+    ["suggest_mapping", { file: "open-deals.csv" }],
     ["preview_file", { file: "../package.json" }],
   ];
   calls.forEach(([name, args]) => {
@@ -310,7 +319,7 @@ test("the sample data is made up: .example domains, 555-01 phone numbers, no rea
     Array.from(text.matchAll(/\b[\w-]+\.(com|net|org|io|co|ai|dev|app)\b/gi)).forEach((found) => assert.fail(`${name} names a real-looking domain: ${found[0]}`));
     Array.from(text.matchAll(/\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g)).forEach((found) => assert.match(found[0].replace(/\D/g, ""), /^55501\d{5}$/, `${name}: ${found[0]}`));
   });
-  assert.deepEqual(fs.readdirSync(path.join(root, "sample")).sort(), ["accounts.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "forecast.csv", "leads.csv", "links.csv", "open-deals.csv", "opportunities.csv", "routed-leads.csv", "routing-rules.json", "rubric.json"]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "sample")).sort(), ["accounts.csv", "commission-deals.csv", "contacts.csv", "crm-accounts.csv", "deal-history.csv", "export-after.csv", "export-before.csv", "forecast.csv", "leads.csv", "links.csv", "open-deals.csv", "opportunities.csv", "renewals.csv", "routed-leads.csv", "routing-rules.json", "rubric.json"]);
 });
 
 // The house rules for every file in the repository.
