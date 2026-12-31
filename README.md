@@ -4,12 +4,12 @@
 
 A read-only MCP server for go-to-market operations files.
 
-Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags, find duplicate records, audit lead routing against your rules, check the records behind a forecast, measure how clean each column of a file is, count how many deals reached each stage, measure how long deals took to close and work out pipeline coverage. Four more tools need no file: one works backwards from a revenue target to the volume each funnel stage needs, one scores your answers to thirty questions about your go-to-market systems, one works out sales capacity and the hires that close a gap to target, and one works out CAC, payback and lifetime value with every definition stated. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
+Point it at one folder of CSV exports. An MCP client can then ask it to check pipeline hygiene, measure speed to lead, score accounts with your rubric, audit UTM tags, find duplicate records, audit lead routing against your rules, check the records behind a forecast, measure how clean each column of a file is, count how many deals reached each stage, measure how long deals took to close, work out pipeline coverage, work out commission under your plan, compare two exports of the same records and lay renewals out on a calendar. One tool looks at a file and says which of the others it fits and which column each would use. Four more tools need no file: one works backwards from a revenue target to the volume each funnel stage needs, one scores your answers to thirty questions about your go-to-market systems, one works out sales capacity and the hires that close a gap to target, and one works out CAC, payback and lifetime value with every definition stated. The server does the arithmetic with tested code and returns a short summary, so the assistant reports real numbers and does not make them up.
 
 It is built to be safe to run next to customer data:
 
 - It reads files inside the one folder you name with `--root`, and nowhere else.
-- It writes nothing. Version 0.6.0 has no code that creates, changes or deletes a file.
+- It writes nothing. Version 0.7.0 has no code that creates, changes or deletes a file.
 - It has no network code. Nothing is sent anywhere.
 - It has no dependencies. What is in this repository is what runs.
 
@@ -21,7 +21,7 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 - Teams that want an assistant to work on that data without giving it a shell, a write path or a network path.
 - Anyone who wants to read a small MCP server from end to end. The protocol layer is written by hand in one file.
 
-## The eighteen tools
+## The twenty-two tools
 
 | Tool | What it does |
 |---|---|
@@ -43,8 +43,12 @@ MCP is the Model Context Protocol, an open standard that lets an AI application 
 | `systems_scorecard` | Scores your answers to thirty questions in six areas, with a level, the gaps ranked and a 90 day plan. Reads no file. |
 | `sales_capacity` | Works out what a team is expected to book month by month from your quota, attainment, ramp, attrition and hiring plan, the gap to a target, the hires that close it and the latest month each can start. Reads no file. |
 | `cac_payback_ltv` | Works out CAC, payback and lifetime value from your own numbers, each definition stated: what is counted in CAC, payback on margin and on revenue, the break-even month, and lifetime value capped, uncapped and discounted. Reads no file. |
+| `sales_commission` | Works out what each rep is paid under a commission plan you give, from deals in a file or a short list of rows, in exact cents: tiers paid marginally or retroactively, a threshold, a cap, draws, a balance brought forward and clawbacks, with the arithmetic of every band. |
+| `compare_exports` | Compares two exports of the same records by a record ID column: the records added, removed and changed, with the cells that changed as they were and as they are. Merges nothing. |
+| `renewals` | Lays out renewals month by month for a window, with the amount in each month, the renewals inside a notice period you give, and the rows with a missing or unreadable renewal date. |
+| `suggest_mapping` | Proposes which column each tool would use in one file, with the other headers that fit, and says which tools the file does not fit and what is missing. Reads the headers only. |
 
-The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` and `explain_match` use the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) and the [CRM Dedupe Auditor](https://github.com/shenrydev/crm-dedupe-auditor). `lib/match.js` is the same file in all three, byte for byte, and a test in each pins its hash. The logic is copied into `lib/`, so this server needs none of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health`, `funnel_conversion` and `sales_cycle` were written for this server. `reverse_funnel`, `pipeline_coverage` and `systems_scorecard` use the math of the Reverse Funnel Calculator and the Pipeline Coverage Calculator and the questions and scoring of the GTM Systems Scorecard, three browser tools in the same series, rewritten for this server. They give the same numbers on the same inputs. `sales_capacity` and `cac_payback_ltv` use the math of the Sales Capacity Planner and the CAC Payback and LTV Calculator, two more browser tools in the series. Each keeps its math in one file, `lib/capacity-plan.js` and `lib/ltv-model.js`, that is the same file, byte for byte, in GTM Agent Skills, and a test in each repository pins its hash. They differ from the browser tools in two documented ways: a gap under half a currency unit counts as on plan, and a discounted lifetime value with no cap is given whenever the discount outruns the growth.
+The four analysis tools use the same logic as the scripts in [GTM Agent Skills](https://github.com/shenrydev/gtm-agent-skills). `find_duplicates` and `explain_match` use the matching engine of the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli) and the [CRM Dedupe Auditor](https://github.com/shenrydev/crm-dedupe-auditor). `lib/match.js` is the same file in all three, byte for byte, and a test in each pins its hash. The logic is copied into `lib/`, so this server needs none of them. `audit_lead_routing` and `check_forecast` are based on the lead routing and forecast scripts in GTM Agent Skills, rewritten for this server with a narrower set of checks. `data_health`, `funnel_conversion` and `sales_cycle` were written for this server. `reverse_funnel`, `pipeline_coverage` and `systems_scorecard` use the math of the Reverse Funnel Calculator and the Pipeline Coverage Calculator and the questions and scoring of the GTM Systems Scorecard, three browser tools in the same series, rewritten for this server. They give the same numbers on the same inputs. `sales_capacity` and `cac_payback_ltv` use the math of the Sales Capacity Planner and the CAC Payback and LTV Calculator, two more browser tools in the series. Each keeps its math in one file, `lib/capacity-plan.js` and `lib/ltv-model.js`, that is the same file, byte for byte, in GTM Agent Skills, and a test in each repository pins its hash. They differ from the browser tools in two documented ways: a gap under half a currency unit counts as on plan, and a discounted lifetime value with no cap is given whenever the discount outruns the growth. `sales_commission` uses the rules of the Sales Commission Calculator, one more browser tool in the series, written again for this server, and gives that tool's example figures to the cent. `sales_commission`, `compare_exports` and `renewals` each keep their logic in one file, `lib/commission-plan.js`, `lib/export-diff.js` and `lib/renewal-calendar.js`, that is the same file, byte for byte, in GTM Agent Skills, and a test in each repository pins its hash. `suggest_mapping` was written for this server and reads the column names the other tools already use.
 
 Every sample company, person, link and number in this repository is made up.
 
@@ -115,7 +119,7 @@ Each result below is what the server returns for that sample, copied from a real
 
 ## The tools in detail
 
-Thirteen of the tools take a `file`: a path relative to the root, such as `leads.csv` or `q4/leads.csv`. Data files must end in `.csv`, `.tsv` or `.txt`. `list_files` takes a folder. `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv` take no path and read no file.
+Seventeen of the tools take a `file`: a path relative to the root, such as `leads.csv` or `q4/leads.csv`. Data files must end in `.csv`, `.tsv` or `.txt`. For `sales_commission` the file can be left out and the deals given as a short list. `compare_exports` takes a second file, `before`. `list_files` takes a folder. `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv` take no path and read no file.
 
 A column argument takes a header (`"Owner"`), a position (`"1"` is the first column) or `"none"` to switch a guessed column off. Columns are guessed from the headers when you do not name them, and every result says which columns were used.
 
@@ -134,19 +138,23 @@ Unknown arguments are refused. So are values of the wrong type or out of range.
 
 ```
 Folder: .
-Data files: 10 (.csv, .tsv and .txt)
+Data files: 14 (.csv, .tsv and .txt)
 
-Path               Bytes  Modified (UTC)
-accounts.csv       1,489  2026-12-22T06:32:02Z
-contacts.csv       2,324  2026-12-23T05:07:26Z
-crm-accounts.csv   1,222  2026-12-22T06:32:02Z
-deal-history.csv   5,024  2026-12-27T02:08:37Z
-forecast.csv       2,995  2026-12-23T05:07:26Z
-leads.csv          2,336  2026-12-22T06:32:02Z
-links.csv          2,179  2026-12-22T06:32:02Z
-open-deals.csv     2,463  2026-12-29T00:33:15Z
-opportunities.csv  2,409  2026-12-22T06:32:02Z
-routed-leads.csv   2,182  2026-12-23T05:07:26Z
+Path                  Bytes  Modified (UTC)
+accounts.csv          1,489  2026-12-22T06:32:02Z
+commission-deals.csv    718  2026-12-31T07:04:06Z
+contacts.csv          2,324  2026-12-23T05:07:26Z
+crm-accounts.csv      1,222  2026-12-22T06:32:02Z
+deal-history.csv      5,024  2026-12-27T02:08:37Z
+export-after.csv      1,185  2026-12-31T07:04:06Z
+export-before.csv       958  2026-12-31T07:04:06Z
+forecast.csv          2,995  2026-12-23T05:07:26Z
+leads.csv             2,336  2026-12-22T06:32:02Z
+links.csv             2,179  2026-12-22T06:32:02Z
+open-deals.csv        2,463  2026-12-29T00:33:15Z
+opportunities.csv     2,409  2026-12-22T06:32:02Z
+renewals.csv            946  2026-12-31T07:04:06Z
+routed-leads.csv      2,182  2026-12-23T05:07:26Z
 ```
 
 The dates are when each file was last changed on the machine that ran this, so yours will differ. Links and hidden folders are skipped. `rubric.json` and `routing-rules.json` are not listed because they are not data files.
@@ -1238,6 +1246,321 @@ For one customer, the expected margin in month t is the margin each month times 
 
 Money is shown and returned in whole units from 1,000 up, and to two decimal places below that. The same arguments always give the same result.
 
+### sales_commission
+
+It works out what each rep is paid under a commission plan. The plan is given as arguments. The deals come from a file under the root, or from a short list of rows, and with a list the tool reads no file. Every number in it is one you give. It holds no benchmarks, and it is not payroll, tax or legal advice.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | A file of closed deals: one row for each deal, with the rep and the amount. Give `file` or `deals`, not both. |
+| `deals` | list of rows | Deal rows given in place of a file, at most 100: a `rep` and an `amount`, and if you like a `split`, a `date` and a `deal`. A negative amount is a clawback. |
+| `reps` | list of rows | The reps in the plan, at most 50: a `name` and a `quota`, and if you like `on_target_commission`, `draw`, `draw_type` (`recoverable` or `non-recoverable`) and `balance`, the amount owed from earlier periods. Required. |
+| `on_target_commission` | number | The commission at 100 percent of quota. A rep's base rate is this divided by the rep's quota. Give this or `base_rate`. A rep may have one of their own. |
+| `base_rate` | number | The base rate itself, in percent of bookings, with at most four decimal places. |
+| `tiers` | list of rows | The tiers, lowest first, at most 6: `from`, a percent of quota, and `multiplier`, the times the base rate it pays. Default: one tier from 0 at 1 times the base rate. |
+| `tiers_pay` | text | `marginal`: each band of bookings is paid at its own tier's rate. `retroactive`: the highest tier reached pays on all bookings. Required when there is more than one tier. It is never assumed. |
+| `threshold` | number | A percent of quota. Below it nothing is paid. At or above it, commission is paid on all bookings from the first unit. Default: none. |
+| `cap_amount` | number | A cap on each rep's commission from the tiers, as an amount. Give this or `cap_percent`, not both. Default: none. |
+| `cap_percent` | number | The same cap as a percent of the rep's target commission. Default: none. |
+| `currency` | text | `USD`, `EUR`, `GBP`, `CAD` or `AUD`. Default `USD`. It changes the sign and nothing else. |
+| `period` | text | `month`, `quarter` or `year`. It is a label. Nothing is prorated. |
+| `name` | text | A name for the plan or the period, shown in the result. |
+| `limit` | whole number | Reps whose tier arithmetic is listed. Default 10, at most 50. |
+| `rep_column`, `amount_column`, `split_column`, `date_column`, `deal_column` | text | Override a guessed column of the file. |
+
+```json
+{ "name": "sales_commission", "arguments": { "file": "commission-deals.csv", "name": "Q3 2027, made up", "period": "quarter", "on_target_commission": 20000, "tiers_pay": "marginal", "tiers": [{ "from": 0, "multiplier": 1 }, { "from": 100, "multiplier": 1.5 }, { "from": 150, "multiplier": 2 }], "threshold": 40, "cap_percent": 200, "reps": [{ "name": "Ana Okafor", "quota": 300000 }, { "name": "Ben Castillo", "quota": 300000, "draw": 6000, "draw_type": "recoverable" }, { "name": "Chidi Larsen", "quota": 400000, "on_target_commission": 26000 }, { "name": "Dana Whitfield", "quota": 250000, "draw": 5000, "draw_type": "recoverable", "balance": 3000 }, { "name": "Eli Novak", "quota": 150000, "draw": 8000, "draw_type": "non-recoverable" }], "limit": 2 } }
+```
+
+```
+File: commission-deals.csv
+Answer: Total payout $101,930 on $1,427,833.34 of bookings, about 7.14% of bookings. 5 reps, marginal tiers.
+Plan: Q3 2027, made up
+Deal rows: 14 given, 14 counted, 0 left out, 0 for a rep who is not in the plan
+Columns used: rep (rep), amount (amount), split (split), date (date), deal (deal)
+Period: one quarter. Every quota, on-target amount and draw is for this one quarter. Nothing is prorated.
+Commission basis: on-target commission. A rep's base rate is the rep's on-target commission / the rep's quota. The plan's on-target commission is $20,000. 1 rep has an on-target amount of their own.
+Tiers are marginal: each band of bookings is paid at its own tier's rate, and reaching a tier changes nothing below it.
+  Tier 1: from 0% of quota up to 100%, 1 x the base rate
+  Tier 2: from 100% of quota up to 150%, 1.5 x the base rate
+  Tier 3: from 150% of quota and up, 2 x the base rate
+Threshold: below 40% of quota nothing is paid. At 40% or above, commission is paid on all bookings, from the first unit.
+Cap: commission from the tiers is capped at 200% of target commission.
+Clawbacks: a deal row with a negative amount lowers the rep's bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance the rep owes.
+Rounding: Every amount is held in whole cents. Each band's commission is rounded to the nearest cent, a half away from zero, and the rounded bands are added up. A tier boundary, a split credit, a percent cap and a base rate target are rounded to the cent the same way.
+This is arithmetic on the plan and the deal rows given. It is not payroll, tax or legal advice, and the signed plan document is what counts. It holds no benchmarks and does not say whether a plan or a payout is good.
+
+Team
+Bookings                        $1,427,833.34
+Team attainment                       101.99%
+Commission, marginal tiers            $90,930
+Total payout                         $101,930
+Cost of commission          7.14% of bookings
+
+By rep, marginal tiers
+Rep                  Quota       Bookings  Attainment  From the tiers  Threshold or cap                          Commission  Draw and balance                         Payout  Effective rate
+Ana Okafor        $300,000    $339,166.67     113.06%      $23,916.67  None                                      $23,916.67  None                                 $23,916.67           7.05%
+Ben Castillo      $300,000        $96,000         32%          $6,400  Below the 40% threshold: $6,400 not paid          $0  Draw top-up $6,000, recoverable          $6,000           6.25%
+Chidi Larsen      $400,000       $760,000        190%         $66,300  Capped at $52,000: $14,300 taken off         $52,000  None                                    $52,000           6.84%
+Dana Whitfield    $250,000    $187,666.67      75.07%      $15,013.33  None                                      $15,013.33  $3,000 of the balance recovered      $12,013.33            6.4%
+Eli Novak         $150,000        $45,000         30%          $6,000  Below the 40% threshold: $6,000 not paid          $0  Draw top-up $8,000, not recoverable      $8,000          17.78%
+Team, 5 reps    $1,400,000  $1,427,833.34     101.99%        $117,630  $26,700 not paid                             $90,930  Top-ups $14,000, recovered $3,000      $101,930           7.14%
+
+Commission by tier, marginal tiers
+Rep           Tier and band                 Bookings in the band  Rate         Arithmetic                                           Commission
+Ana Okafor    Tier 1: $0 to $300,000                    $300,000  about 6.67%  $300,000 x ($20,000 / $300,000) x 1 = $20,000           $20,000
+Ana Okafor    Tier 2: $300,000 to $450,000            $39,166.67  10%          $39,166.67 x ($20,000 / $300,000) x 1.5 = $3,916.67   $3,916.67
+Ben Castillo  Tier 1: $0 to $300,000                     $96,000  about 6.67%  $96,000 x ($20,000 / $300,000) x 1 = $6,400              $6,400
+Ben Castillo  Below the threshold                                              32% is below 40%, so nothing is paid                    -$6,400
+Capped: tier arithmetic for 3 more reps is not shown.
+
+Draws and balances
+Rep               Draw  Draw type        Balance brought forward  Commission  Top-up paid  Recovered  Written off  Balance carried forward      Payout
+Ben Castillo    $6,000  Recoverable                           $0          $0       $6,000         $0           $0                   $6,000      $6,000
+Dana Whitfield  $5,000  Recoverable                       $3,000  $15,013.33           $0     $3,000           $0                       $0  $12,013.33
+Eli Novak       $8,000  Non-recoverable                       $0          $0       $8,000         $0       $8,000                       $0      $8,000
+```
+
+Every amount is held in whole cents and worked out in whole numbers, so nothing drifts. There is one rounding rule: to the nearest cent, a half away from zero. A deal's credit is its amount times its split, rounded once. A tier starts at the quota times its percent, rounded once. A band pays its bookings times the base rate times the multiplier, rounded once. An amount with more than two decimal places is refused in an argument and left out, by row, in a file. It is never rounded without a word.
+
+A deal row is matched to a rep by name, ignoring capitals. A row for a rep who is not in the plan is counted apart and pays nothing. A row with a negative amount is a clawback: it lowers the rep's bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance. A recoverable draw top-up is added to that balance, a non-recoverable one is written off, and commission above the draw repays the balance brought forward before it is paid out.
+
+With `"tiers_pay": "retroactive"` the same plan and deals pay $111,930. The rules are the same as the Sales Commission Calculator, a browser tool in the same series, and this sample is that tool's example. The math is in one file, `lib/commission-plan.js`, that is the same file, byte for byte, in GTM Agent Skills. The same arguments and file always give the same result.
+
+### compare_exports
+
+It compares two exports of the same records, taken at two times, by a record ID column.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | The newer export. Required. |
+| `before` | text | The older export. Required. |
+| `id_column` | text | The column that holds the record ID in the newer export. Default: guessed from exact header names such as `ID` or `Account ID`. |
+| `before_id_column` | text | The same column in the older export, when its header differs there. Default: the column with the same header. |
+| `ignore_columns` | list of text | Headers of columns that are not compared, such as a last modified date. Up to 50. |
+| `limit` | whole number | Records of each kind to list. Default 10, at most 50. |
+
+```json
+{ "name": "compare_exports", "arguments": { "file": "export-after.csv", "before": "export-before.csv", "ignore_columns": ["Modified"], "limit": 2 } }
+```
+
+```
+File: export-after.csv
+Older file: export-before.csv
+Records: 12 in the older file, 12 in the newer file
+Columns used: Account ID (record ID)
+Compared: 5 columns that are in both files: Account Name, Owner, Stage, Amount, Close Date
+Only in the newer file, so not compared: Next Step
+Left out as asked: Modified
+Records are matched by the ID column alone, and IDs are compared exactly. Cells are compared as text, so the same value written two ways counts as a change. This describes the two files. It does not say why anything changed.
+
+Added: 2 (in the newer file only)
+Removed: 2 (in the older file only)
+Changed: 6 (in both, with at least one compared cell that differs)
+Unchanged: 4
+
+Changes by column
+Column      Records changed
+Stage                     3
+Amount                    2
+Close Date                2
+Owner                     1
+
+Changed records (row in the older file, row in the newer file)
+  A-1001  row 2, row 2
+    Stage: "Proposal" became "Negotiation"
+  A-1003  row 4, row 4
+    Stage: "Negotiation" became "Closed Won"
+    Amount: "65000" became "61000"
+    Close Date: "2027-02-26" became "2027-01-15"
+Capped: 4 more changed records are not shown.
+
+Added records (row in the newer file)
+  A-1013  row 12  Maple Example Co | Chidi Larsen | Qualification
+  A-1014  row 13  Nutmeg Example Co | Eli Novak | Discovery
+
+Removed records (row in the older file)
+  A-1006  row 7  Fir Example Co | Ben Castillo | Qualification
+  A-1012  row 13  Larch Example Co | Ben Castillo | Discovery
+
+Rows with no ID, left out: 0 in the older file, 1 in the newer file.
+  Newer file, row 15
+Rows that repeat an ID already seen in the same file, left out: 0 in the older file, 1 in the newer file. The first row with an ID is the one compared.
+  Newer file, row 14
+```
+
+A record is known by the text in its ID cell, compared exactly. Every column whose header is in both files is compared, whatever the column order, and a column in only one file is listed and not compared. Cells are compared as text with the spaces around them taken off, so `31000` and `31,000` count as a change. A row with no ID, and a later row that repeats an ID, is left out, counted and listed by row. A record whose ID changed shows as one removed and one added.
+
+Both files are read through the same reader, with the same limits, and both must be inside the root. The comparing is in one file, `lib/export-diff.js`, that is the same file, byte for byte, in GTM Agent Skills.
+
+### renewals
+
+It lays the renewals in an export of accounts out on a calendar.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | An export with a renewal date column. Account and amount columns are used when the file has them. Required. |
+| `as_of` | text | The date to count from, as `YYYY-MM-DD`. Required. There is no default, so the same file and arguments always give the same answer. |
+| `months` | whole number | Months in the window, counting the month of `as_of`. Default 12, at most 60. |
+| `notice_days` | whole number | Your notice period in days, up to 3,650. With it, the renewals from `as_of` to that many days after it are listed with their notice dates. Default: none, and there is no notice section, because no period is assumed. |
+| `day_first` | true or false | Read `3/4/2026` as 3 April, not March 4. Default false. |
+| `limit` | whole number | Rows of each list to show. Default 10, at most 50. |
+| `account_column`, `renewal_column`, `amount_column` | text | Override a guessed column. |
+
+```json
+{ "name": "renewals", "arguments": { "file": "renewals.csv", "as_of": "2027-02-15", "notice_days": 60, "limit": 4 } }
+```
+
+```
+File: renewals.csv
+Rows: 20 (15 in the window, 1 before the as-of date, 1 after the window, 1 with no renewal date, 2 with a renewal date that could not be read)
+As of: 2027-02-15
+Window: 2027-02-15 to 2028-01-31 (12 months, counting the month of the as-of date)
+Columns used: Account (account), Renewal Date (renewal date), ARR (amount)
+Dates: read as written, month first for dates like 3/4/2026. A time after a date is not used.
+A renewal is counted in the month of its renewal date, and amounts are added up as written, with no currency changed. Nothing here says whether a renewal is late, at risk or likely. The notice period is the one given, and none is assumed.
+
+Renewals by month
+Month     Renewals      Amount
+Feb 2027         2      48,008
+Mar 2027         3     156,000
+Apr 2027         2      45,500
+May 2027         1   64,000.50
+Jun 2027         2      92,000
+Jul 2027         0           0
+Aug 2027         1      41,000
+Sep 2027         1      15,000
+Oct 2027         0           0
+Nov 2027         1      72,000
+Dec 2027         1      33,000
+Jan 2028         1      58,000
+Total           15  624,508.50
+Feb 2027 is counted from 2027-02-15, not from the first of the month.
+In the window, 1 renewal has no amount and 1 has an amount that could not be read. They are counted with no amount.
+
+Inside the notice period given, 60 days, which is a renewal date from 2027-02-15 to 2027-04-16: 6 renewals, 231,508
+The notice date is the renewal date less 60 days. Days are counted from the as-of date.
+  row 20  2027-02-15   0 days  notice date 2026-12-17  Spruce Example Co    8
+  row 2   2027-02-20   5 days  notice date 2026-12-22  Alder Example Co     48,000
+  row 3   2027-03-05  18 days  notice date 2027-01-04  Birch Example Co     36,000
+  row 21  2027-03-10  23 days  notice date 2027-01-09  Tamarack Example Co  (amount not read)
+Capped: 2 more renewals inside the notice period are not shown.
+
+In the window, soonest first: 15 renewals, 624,508.50
+  row 20  2027-02-15   0 days  Spruce Example Co    8
+  row 2   2027-02-20   5 days  Alder Example Co     48,000
+  row 3   2027-03-05  18 days  Birch Example Co     36,000
+  row 21  2027-03-10  23 days  Tamarack Example Co  (amount not read)
+Capped: 11 more renewals in the window are not shown.
+
+Renewal date before the as-of date, not in the window: 1 row, 30,000
+  row 16  2027-01-31  -15 days  Oak Example Co  30,000
+
+Renewal date after the window: 1 row, 26,000. Not listed.
+No renewal date: 1 row, left out. Row 17.
+Could not read the renewal date: 2 rows, left out. Rows 18, 19.
+```
+
+The window starts on `as_of` and runs to the end of the last month. A renewal is counted in the month of its renewal date. Amounts are added up as written, in whole cents, and a renewal with no amount, or one that could not be read, is still counted. The notice date of a renewal is its renewal date less the notice period. The tool says which renewals fall inside the period you gave. It does not say that one is late, at risk or likely, and it does not know what a contract says.
+
+This tool never reads the clock. The calendar is in one file, `lib/renewal-calendar.js`, that is the same file, byte for byte, in GTM Agent Skills, and it does its day arithmetic by hand.
+
+### suggest_mapping
+
+It takes one file and says, for each of the fifteen tools that take a data file, which column the tool would use for each job, the other headers that would fit the same job, and what is missing where the file does not fit. It reads the headers only. It runs no tool, checks no cell and writes nothing.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `file` | text | The file to look at. Required. |
+
+```json
+{ "name": "suggest_mapping", "arguments": { "file": "open-deals.csv" } }
+```
+
+```
+File: open-deals.csv
+Rows: 40
+Columns: 6. The columns are: Deal, Owner, Stage, Amount, Close date, Created date.
+Tools checked: 15 (6 fit, 8 do not fit, 1 cannot be told from the headers)
+Only the headers were read. A column is proposed when its header equals a name the tool knows, so a proposal says what the tool would pick, not that the cells hold what the header says. To use another column, give its header or its position in the argument shown.
+
+Fits
+pipeline_hygiene
+  name_column: Deal (column 1)
+  stage_column: Stage (column 3)
+  amount_column: Amount (column 4)
+  close_date_column: Close date (column 5)
+  owner_column: Owner (column 2)
+  Not found, so not used: last activity (last_activity_column), next step (next_step_column), stage date (stage_date_column)
+  Each check runs only when its column is found. A check with no column is reported as not checked.
+data_health
+  It works on any table and needs no column named.
+funnel_conversion
+  stage_column: Stage (column 3)
+  Not found, so not used: furthest stage (furthest_stage_column)
+  Other arguments it needs: stages
+sales_cycle
+  created_column: Created date (column 6)
+  closed_column: Close date (column 5)
+  result_column: Stage (column 3)
+pipeline_coverage
+  amount_column: Amount (column 4)
+  stage_column: Stage (column 3)
+  close_date_column: Close date (column 5)
+  created_column: Created date (column 6)
+  Other arguments it needs: target, win_rate, cycle_days, as_of, period_end
+sales_commission
+  rep_column: Owner (column 2)
+  amount_column: Amount (column 4)
+  date_column: Close date (column 5)
+  deal_column: Deal (column 1)
+  Not found, so not used: split (split_column)
+  Other arguments it needs: reps
+  It also needs on_target_commission or base_rate, and tiers_pay when the plan has more than one tier.
+
+Cannot be told from the headers
+score_accounts
+  Not found, so not used: name (name_column)
+  Other arguments it needs: rubric
+  The columns it scores are named in the rubric file, which was not read here. It fits when the file has every column the rubric names.
+
+Does not fit
+speed_to_lead
+  created_column: Created date (column 6)
+  Missing: first response (responded_column), or response minutes (minutes_column)
+audit_utms
+  Missing: links (column)
+find_duplicates
+  Missing: a name, a website, an email, a phone number or a street address, or a first name with a last name
+  Its columns are guessed from patterns in the headers, so no second choice is listed. City and postal code are used only beside a street address.
+explain_match
+  Missing: a name, a website, an email, a phone number or a street address, or a first name with a last name
+  Other arguments it needs: row
+  Its columns are guessed from patterns in the headers, so no second choice is listed. City and postal code are used only beside a street address.
+audit_lead_routing
+  owner_column: Owner (column 2)
+  Missing: territory (territory_column)
+  Other arguments it needs: rules
+check_forecast
+  name_column: Deal (column 1)
+  stage_column: Stage (column 3)
+  amount_column: Amount (column 4)
+  close_date_column: Close date (column 5)
+  owner_column: Owner (column 2)
+  Missing: forecast category (category_column)
+  Other arguments it needs: today
+compare_exports
+  Missing: record ID (id_column)
+  Other arguments it needs: before
+  It needs a second export of the same records, with the same record ID column.
+renewals
+  amount_column: Amount (column 4)
+  Missing: renewal date (renewal_column)
+  Other arguments it needs: as_of
+```
+
+A tool fits when the headers hold every column it cannot run without. That is all "fits" means: the open deals file above fits `sales_commission` because it has an owner and an amount, not because it is a file of closed deals. The first column proposed for a job is the one the tool itself would pick, and "Also fits" lists up to three other headers the tool knows for the same job, best first. `score_accounts` cannot be told from the headers, because the columns it scores are named in the rubric file, which this tool does not read. `list_files`, `preview_file` and the four tools that read no file are not checked.
+
 ### When a call is refused
 
 A path outside the root, a wrong argument or an unreadable file comes back as a normal tool result marked as an error, with one sentence that says why:
@@ -1293,7 +1616,7 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 ## Limits
 
 - Stdio only. One root folder per server. Start a second server for a second folder.
-- Version 0.6.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
+- Version 0.7.0 is read-only. It cannot save a flagged list or a cleaned file. Use the scripts in GTM Agent Skills or the Dedupe CLI for that.
 - CSV, TSV and TXT input only, in UTF-8. Export a workbook to CSV first.
 - Files up to 50 MB and 500,000 rows. One input line of the protocol up to 1 MB.
 - Requests are handled one at a time. A large file blocks the server while it is read.
@@ -1310,6 +1633,10 @@ The server offers tools only. It has no resources, no prompts, no sampling, no e
 - `pipeline_coverage` reads one export of open deals. It trusts the amounts, stages and dates in it, uses one average cycle for every deal, and has no view of deals that are not in the file. The weighted pipeline is your rates times your amounts. It is not a forecast.
 - `sales_capacity` is arithmetic on the numbers you give. It counts reps in fractions, spreads attrition evenly over the year, books a rep's deals in the month the capacity exists, and knows nothing about pipeline, territories or the time it takes to recruit. It is not a forecast.
 - `cac_payback_ltv` works on averages for one period. Churn is logo churn and stays the same every month, as does expansion. It does not split by segment or cohort, and it does not say what a good figure is.
+- `sales_commission` is arithmetic on the plan and the deals you give. It has tiers as multipliers of one base rate, one threshold, one cap, a draw and a balance, for at most 6 tiers and 50 reps, and at most 100 deal rows when they are given as a list. It has no accelerators by product, no payment on cash received and no proration. It is not payroll, tax or legal advice.
+- `compare_exports` matches records by one ID column and compares cells as text. A record whose ID changed shows as one removed and one added, and a change made and undone between the two exports is not seen. Both files are held in memory, each up to the size limit.
+- `renewals` reads dates and adds up amounts. It does not know whether a past renewal date means renewed or lapsed, what the notice clause in a contract says, or whether a contract renews by itself. Amounts in more than one currency are added up as they are. It reads a date as `2026-03-09` or `3/9/2026`, each with an optional time.
+- `suggest_mapping` reads the headers only. A column it proposes may hold something other than its header says, and a file it says fits can still be refused by the tool for what is in its cells.
 - `systems_scorecard` scores what you tell it. The questions, levels and weights are fixed and are one person's view of what good looks like. The levels are cut-offs on a percent and compare you with no other company.
 - `data_health` checks the shape of emails and phone numbers. It does not check that an address or a number exists. It counts distinct values exactly up to 2,000,000 values across a file, and says so when a count is a floor.
 - The server does not check that the data in a file is true.

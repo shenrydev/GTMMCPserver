@@ -5,7 +5,7 @@ This server works on CRM exports, lead lists and campaign links. That is custome
 It is one program with two halves:
 
 - **The protocol layer.** It reads JSON messages from standard input and writes replies to standard output. It is written by hand in `lib/protocol.js` and `lib/stdio.js`.
-- **The tools.** Eighteen functions. Fourteen read under the root and return a summary. Four, `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv`, work on their arguments alone and read no file. What each can do is fixed by its code, and tests check it.
+- **The tools.** Twenty-two functions. Eighteen read under the root and return a summary. Four, `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv`, work on their arguments alone and read no file. One of the eighteen, `sales_commission`, reads no file either when its deals are given as a list. What each can do is fixed by its code, and tests check it.
 
 The server is started by an MCP client, and the client's model decides when to call a tool and with which arguments. Treat every argument as if a stranger wrote it. This server does.
 
@@ -13,17 +13,19 @@ The server is started by an MCP client, and the client's model decides when to c
 
 - It reads regular files inside the folder you name with `--root`. Nothing else.
 - It reads `.csv`, `.tsv` and `.txt` files as data, and `.json` files only as a scoring rubric or as routing rules, of at most 64 KB each.
-- It never writes, creates, renames or deletes a file. Version 0.6.0 has no code that could.
+- It never writes, creates, renames or deletes a file. Version 0.7.0 has no code that could.
 - It never opens a network connection. There is no telemetry, no update check and no login.
 - It starts no other programs.
 - Nothing is kept between calls. There is no cache and no settings file.
 - `audit_utms` reads links as text. The server has no code that could open one.
 - `reverse_funnel`, `systems_scorecard`, `sales_capacity` and `cac_payback_ltv` take no path. They are called in the tests with no root folder at all, so they cannot read one. The math of the last two is in `lib/capacity-plan.js` and `lib/ltv-model.js`, which load nothing at all.
-- No tool reads the clock to work out a number. `reverse_funnel`, `pipeline_coverage` and `sales_capacity` take their dates and months as arguments. `pipeline_hygiene` uses the machine's date only when you leave `today` out.
+- `sales_commission`, `compare_exports` and `renewals` keep their logic in `lib/commission-plan.js`, `lib/export-diff.js` and `lib/renewal-calendar.js`, which load nothing at all either. They are handed rows that `files.js` has already read and cannot read a file themselves. `compare_exports` reads its second file, `before`, through the same reader and the same root check as every other file.
+- `suggest_mapping` reads one file through the same reader, looks at its headers and returns text. It calls no other tool and has no way to save what it proposes.
+- No tool reads the clock to work out a number. `reverse_funnel`, `pipeline_coverage`, `sales_capacity` and `renewals` take their dates and months as arguments, and `renewals` refuses to run without its `as_of` date. `pipeline_hygiene` uses the machine's date only when you leave `today` out.
 
 ## How to check this yourself
 
-1. Read the source. It is one file in `bin` and twenty-four in `lib`: `gtm-mcp.js`, then `capacity-plan.js`, `common.js`, `coverage.js`, `csv.js`, `cycle.js`, `dedupe.js`, `files.js`, `forecast.js`, `funnel.js`, `health.js`, `ltv-model.js`, `match.js`, `pipeline.js`, `protocol.js`, `questions.js`, `reverse.js`, `routing.js`, `score.js`, `scorecard.js`, `speed.js`, `stdio.js`, `tools.js`, `utm.js` and `validate.js`.
+1. Read the source. It is one file in `bin` and twenty-eight in `lib`: `gtm-mcp.js`, then `capacity-plan.js`, `commission-plan.js`, `common.js`, `coverage.js`, `csv.js`, `cycle.js`, `dedupe.js`, `export-diff.js`, `files.js`, `forecast.js`, `funnel.js`, `health.js`, `ltv-model.js`, `mapping.js`, `match.js`, `pipeline.js`, `protocol.js`, `questions.js`, `renewal-calendar.js`, `reverse.js`, `routing.js`, `score.js`, `scorecard.js`, `speed.js`, `stdio.js`, `tools.js`, `utm.js` and `validate.js`.
 2. Search them for `require(`. Only `files.js` loads Node's file system and path modules. Every other `require` loads a file in this repository. A test fails if that changes.
 3. Search them for `fs.`. Only `files.js` touches the file system, and it calls five functions, all of which read: `realpathSync`, `statSync`, `lstatSync`, `readFileSync` and `readdirSync`. A test fails if another one appears.
 4. Open `package.json`. It lists no dependencies and no install scripts.
@@ -55,6 +57,9 @@ The server is started by an MCP client, and the client's model decides when to c
 | Wrong types and out of range values | Every argument has a type and a bound: text has a maximum length, numbers have a minimum and a maximum, lists have a maximum size, and every number in a list has a minimum and a maximum. Anything else is refused with a sentence that says why. |
 | Numbers built to overflow | `reverse_funnel` divides by rates, so tiny rates could multiply into a count no one could use. A plan whose first stage would need more than 1,000,000,000,000,000 records is refused. No result holds infinity or a value that is not a number. |
 | A calculator given numbers or names built to mislead | `sales_capacity` and `cac_payback_ltv` take numbers, months and short names. Every number has a top and a bottom, a list of rows holds at most 30 rows of three known keys, and an unknown key is refused by name. A name is cut to one short line with control and text-direction characters taken out, so it cannot add a line to a result. A figure too large to write in full is written as "more than" the largest one that is, never in exponent form. No result holds infinity or a value that is not a number. |
+| A commission plan or deal rows built to mislead | `sales_commission` takes its plan as arguments, never as a file. Every number has a top and a bottom, there are at most 6 tiers, 50 reps and 100 deal rows in a list, each row has a fixed set of keys, and an unknown key is refused by name. Amounts are turned into whole cents from their written form, and one with more than two decimal places is refused. A name is cut to one short line with control and text-direction characters taken out. Rep names are held in a map and matched to deal rows as text, so a rep called `__proto__` is only a name. The deals come from `file` or from `deals`, never both, and a column argument given with a list is refused. |
+| A second file used to reach outside the root | `before` in `compare_exports` goes through the same path check and the same reader as `file`, with the same size and row limits. Record IDs and headers are held in maps, never as the keys of an object, and a cell is cut to a short length before it is shown. |
+| A tool that proposes a mapping and then acts on it | `suggest_mapping` returns text and data only. It has one argument, the file, and no code path to another tool, so nothing it proposes is applied. Headers are cleaned and cut like any other text from a file. |
 | A message built to crash the server | A line that is not JSON gets a parse error. A line over 1 MB is dropped as it arrives, without being held in memory, and gets an error. A tool that throws returns an error result. In each case the server keeps running. |
 | Protocol replies mixed with other output | Standard output carries protocol messages only, one JSON object per line. Diagnostics go to standard error. They name the tool and the kind of error, and never include file contents or the values of tool arguments. |
 | An email or phone number being contacted | `data_health` checks the shape of the text. The server has no code that could look up an address or dial a number. |

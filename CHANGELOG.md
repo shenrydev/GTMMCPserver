@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.0
+
+Four new read-only tools. The server now has twenty-two tools. No existing tool, argument, result or error changed.
+
+- `sales_commission` works out what each rep is paid under a commission plan: tiers as multipliers of a base rate, paid marginally or retroactively, a threshold that works as a cliff, a cap as an amount or as a percent of target commission, a recoverable or non-recoverable draw, a balance brought forward, split credit, and clawbacks as deals with a negative amount. The plan is given as arguments. The deals come from a file under the root or from a list of at most 100 rows, one or the other. Every amount is held in whole cents, with one rounding rule, and the arithmetic of every band is shown. `tiers_pay` is never assumed: a plan with more than one tier is refused without it.
+- `compare_exports` compares two exports of the same records by a record ID column: the records added, removed and changed, the cells that changed for each record as they were and as they are, how many records changed in each column, and the rows left out because they have no ID or repeat one. The newer export is `file` and the older one is `before`. Output is capped by `limit` with counts, and it prints the "Columns used" line like the other tools.
+- `renewals` lays out the renewals in an export month by month for a window, with the amount in each month, the renewals inside a notice period you give with their notice dates, and the rows with a renewal date that is missing, cannot be read, is before the as-of date or is after the window. `as_of` is required and the tool never reads the clock, like `pipeline_coverage`. No notice period is assumed, and nothing is called late or at risk.
+- `suggest_mapping` takes one file and proposes, for each of the fifteen tools that take a data file, which column the tool would use for each job, with up to three other headers that fit the same job, and says which tools the file does not fit and what is missing. It reads the headers only, runs no tool and writes nothing. The first column it proposes is the one the tool itself picks, and a test holds it to that on the samples.
+
+`sales_commission` uses the rules of the Sales Commission Calculator, a browser tool in the same series. The math was written again for Node and is not a copy of the browser file. A test holds it to that tool's example: a total payout of $101,930 on $1,427,833.34 of bookings with marginal tiers, and $111,930 with retroactive tiers.
+
+`sales_commission`, `compare_exports` and `renewals` each keep their logic in one file, `lib/commission-plan.js`, `lib/export-diff.js` and `lib/renewal-calendar.js`, which is the same file, byte for byte, in GTM Agent Skills. A new test, `shared-logic.test.js`, is the same in both repositories below its first lines and pins the hash of all three files and the same worked examples.
+
+Also in this version:
+
+- Four tools still read no file. `sales_commission` reads none when its deals are given as a list, and a test calls it that way with no root folder at all.
+- `speed.js`, `score.js` and `utm.js` now export the header names they already used, so `suggest_mapping` reads the same lists and cannot drift from them. Nothing else in them changed. `lib/match.js` is unchanged.
+- Four sample files: `commission-deals.csv`, `export-before.csv`, `export-after.csv` and `renewals.csv`. `list_files` on the sample folder now lists 14 data files.
+- Security: the guard tests cover the four new files in `lib`, each with the files it may load. The three shared files load nothing. One guard test was widened by name: the check that a row in a list argument has exactly three known keys now also names the three lists of `sales_commission`, with 2 keys in a tier, 6 for a rep and 5 for a deal row, and still fails on any other list or key.
+
 ## 0.6.0
 
 Two new read-only tools, and fixes from a code review. The server now has eighteen tools.
