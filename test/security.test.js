@@ -105,8 +105,8 @@ test("only files.js loads the file system and path modules, and everything else 
   });
 });
 
-test("the file system is only read: five calls, all in files.js", () => {
-  const READS = ["lstatSync", "readFileSync", "readdirSync", "realpathSync", "statSync"];
+test("the file system is only read: six calls, all in files.js", () => {
+  const READS = ["lstatSync", "readFileSync", "readdirSync", "readlinkSync", "realpathSync", "statSync"];
   sources.forEach((file) => {
     const code = read(file);
     const calls = Array.from(new Set(Array.from(code.matchAll(/\bfs\s*\.\s*([A-Za-z_$][\w$]*)/g), (found) => found[1]))).sort();
